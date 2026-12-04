@@ -14,7 +14,6 @@ jobs:
     timeout-minutes: 225
     env:
       BUILD_IMAGE: raetro/quartus@sha256:55442b161163dc7723e3d4917ce046fcb682478365fe9320756c9a4ae7d7d4ce
-      VERILATOR_INSTALL_PREFIX: ${{ runner.temp }}/gx4000-verilator
       VERILATOR_BUILD_JOBS: "2"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -31,6 +30,8 @@ jobs:
           --output llapi-reports/upstream/UPSTREAM-LATEST.json
       - name: Install native and LLAPI verification tools
         run: |
+          export VERILATOR_INSTALL_PREFIX="$RUNNER_TEMP/gx4000-verilator"
+          echo "VERILATOR_INSTALL_PREFIX=$VERILATOR_INSTALL_PREFIX" >> "$GITHUB_ENV"
           sudo apt-get update -qq
           sudo apt-get install -y iverilog tcl autoconf bison flex help2man libfl-dev zlib1g-dev
           bash scripts/ci/install-verilator.sh
