@@ -1,0 +1,60 @@
+# GX4000 fork: reviewed build contract
+
+Source: `renaudguerin/Amstrad_MiSTer` master at
+`065d7ec13320e4a2ef0f8f8147179a0d6fa5600f`, retaining its native project
+revision **Amstrad** and all CPC/Plus/GX4000 emulation. There is no prior
+GX4000 LLAPI parent. The distributable uses the dedicated **GX4000_LLAPI12**
+prefix and the Enhanced experimental destination.
+
+The single `validate-and-compile` job in `gx4000-llapi12.yml` runs on
+`feature/llapi12-default-on` pushes. Do not add a second dispatch when that
+push run exists. The inherited `build.yml` ignores this one branch for push
+events; its other behavior and the public-tree workflow are preserved.
+
+1. Run the evidence rejection unit tests.
+2. Query the selected fork's live master, rejecting unavailable or changed
+   refs. The wrapper repeats that gate before and after downloading Quartus.
+3. Install Icarus/Tcl and the fork's exact Verilator 5.052 source pin
+   `ea338be98e1e838d3518809ce8899f85a009963c` using the unchanged installer.
+4. Run `run_native.py`: require the simulator pin, run
+   `sim/select_tests.py --check`, then `--base <fork SHA> --run`. This includes
+   the five native fast benches selected by the Amstrad top and the complete
+   LLAPI suite. Slow full-machine benches remain explicitly outside this gate.
+5. Bind both `NATIVE-VALIDATION.json` and `VALIDATION.json` to the current
+   input hashes. Missing, stale, failed or incomplete receipts reject the build.
+6. Require a clean committed checkout, the selected fork ancestor, the
+   canonical LLAPI driver/adapter hashes and unchanged native timing sources.
+7. Use `raetro/quartus@sha256:55442b161163dc7723e3d4917ce046fcb682478365fe9320756c9a4ae7d7d4ce`.
+   Require its actual version output to identify Quartus Prime **17.0.2,
+   Build 602, Lite Edition** before `quartus_sh --flow compile Amstrad -c Amstrad`.
+8. Preserve the original flow reports/settings before a separate
+   `quartus_sta Amstrad -c Amstrad --multicorner=on --do_report_timing` run.
+
+The QSF has one explicit compiler declaration change: `LAST_QUARTUS_VERSION`
+from `17.0.2 Standard Edition` to `17.0.2 Lite Edition`, matching the fork's
+documented compiler. A compiler rewrite of any tracked file remains fatal.
+The native `Amstrad.sdc`, `sys/sys_top.sdc` and timing report hook are unchanged.
+Their existing timing exceptions and diagnostics remain visible in evidence.
+
+Acceptance requires successful native and functional gates, exact compiler,
+two real synthesized LLAPI engines and all integration files used in netlist,
+all SDC files read successfully, and nonnegative setup/hold/recovery/removal/
+minimum-pulse-width results. Multicorner requires slow/fast at -40/100 °C.
+The LLAPI SDC checks 15 consumed data bits plus valid/request/ack per port:
+36 unique 8 ns net bounds. It rejects missing or ambiguous register queries,
+including router duplicates. These net bounds do not prove complete physical
+CDC timing; that flag remains false.
+
+Original artifacts:
+
+- latest fork ZIP: `UPSTREAM-LATEST.json`;
+- native ZIP: `NATIVE-VALIDATION.json`, pin/index/selected-test logs;
+- functional ZIP: `VALIDATION.json`, original simulation logs;
+- build ZIP: `BUILD.json`, original/compiled settings, compiler logs, native
+  and multicorner reports, hashes and `experimental/Amstrad.rbf` when generated.
+
+The build ZIP includes byte-exact copies of both accepted validation receipts
+under `functional/VALIDATION.json` and `native/NATIVE-VALIDATION.json`.
+The original Actions ZIPs and API digests are required for distribution.
+No wrapper step publishes a release, changes a catalogue, or promotes this
+candidate out of `_SNAC+LLAPI Enhanced/_Experimental`.
