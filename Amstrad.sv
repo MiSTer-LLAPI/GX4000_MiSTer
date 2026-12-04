@@ -23,7 +23,7 @@ module emu
 );
 
 assign ADC_BUS  = 'Z;
-assign USER_OUT = '1;
+assign USER_OUT = llapi_selected ? llapi_user_out : 7'h7f;
 assign {UART_RTS, UART_TXD, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign DDRAM_RD = 0;   // the SSM event ring and the SNA save write only; see below
@@ -54,6 +54,9 @@ localparam ENABLE_CRT_RESPONSE = 0;
 `endif
 localparam CONF_STR = {
 	"Amstrad;;",
+	// LLAPI12 BEGIN banner
+	"-,LLAPI 1.2 - Default On;",
+	// LLAPI12 END banner
 	"d4S0,DSK,Mount A:;",
 	"d4S1,DSK,Mount B:;",
 	"d5F4,CDT,Load tape;",
@@ -116,6 +119,38 @@ localparam CONF_STR = {
 	"d3P3O[55:51],ROM slot,Lower OS,Upper 0,Upper 1,Upper 2,Upper 3,Upper 4,Upper 5,Upper 6,Upper 7,Upper 8,Upper 9,Upper 10,Upper 11,Upper 12,Upper 13,Upper 14,Upper 15;",
 	"d3P3F9,ROM,Load into selected slot;",
 
+	// LLAPI12 BEGIN menu
+	"P4,LLAPI Inputs;",
+	"P4-;",
+	"P4O[57:56],Port 1,GX4000 LLAPI 1/2,GX4000 LLAPI 2/1,Digital LLAPI raw,USB;",
+	"P4O[59:58],Port 2,GX4000 LLAPI 1/2,GX4000 LLAPI 2/1,Digital LLAPI raw,USB;",
+	"P4-;",
+	"P4-,GX4000: report buttons 1 and 2;",
+	"P4-,Digital raw: buttons 1 to 3;",
+	"P4-,Select the connected controller;",
+	"P4-,SNAC takes priority over LLAPI;",
+	"P5,Controller Guide;",
+	"P5-;",
+	"P5-,Sampled before OSD opened:;",
+	"HAHBHCP5-,Port 1: USB selected;",
+	"hAHBHCP5-,Port 1: SNAC owns USER_IO;",
+	"HAhBHCP5-,Port 1: No LLAPI report;",
+	"hAhBHCP5-,Port 1: GX4000 ID2;",
+	"HAHBhCP5-,Port 1: Mega Drive ID20/21;",
+	"hAHBhCP5-,Port 1: Master System ID22;",
+	"HAhBhCP5-,Port 1: Atari 7800 ID4;",
+	"hAhBhCP5-,Port 1: Other LLAPI;",
+	"HDHEHFP5-,Port 2: USB selected;",
+	"hDHEHFP5-,Port 2: SNAC owns USER_IO;",
+	"HDhEHFP5-,Port 2: No LLAPI report;",
+	"hDhEHFP5-,Port 2: GX4000 ID2;",
+	"HDHEhFP5-,Port 2: Mega Drive ID20/21;",
+	"hDHEhFP5-,Port 2: Master System ID22;",
+	"HDhEhFP5-,Port 2: Atari 7800 ID4;",
+	"hDhEhFP5-,Port 2: Other LLAPI;",
+	"P5-;",
+	"P5-,Detection does not select a profile;",
+	// LLAPI12 END menu
 	"-;",
 	"R0,Reset & apply model;",
 	"R[32],Reset & Detach Dandanator;",
@@ -186,6 +221,18 @@ wire  [1:0] buttons;
 wire  [6:0] joy1_usb;
 wire  [6:0] joy2_usb;
 wire [63:0] status;
+// LLAPI12 BEGIN declarations
+wire [6:0] joy1_host, joy2_host;
+wire [6:0] llapi_user_out;
+wire [1:0] llapi_connected;
+wire [5:0] llapi_guide_state;
+wire [15:0] native_status_menumask;
+wire [1:0] llapi_profile_0 = status[57:56];
+wire [1:0] llapi_profile_1 = status[59:58];
+wire llapi_selected = !(|snac_player) &&
+                      (llapi_profile_0 != 2'd3 || llapi_profile_1 != 2'd3);
+assign status_menumask = {llapi_guide_state, native_status_menumask[9:0]};
+// LLAPI12 END declarations
 
 wire        forced_scandoubler;
 wire [21:0] gamma_bus;
@@ -235,8 +282,8 @@ hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io
 	.ps2_key(ps2_key),
 	.ps2_mouse(ps2_mouse),
 
-	.joystick_0(joy1_usb),
-	.joystick_1(joy2_usb),
+	.joystick_0(joy1_host),
+	.joystick_1(joy2_host),
 
 	.buttons(buttons),
 	.status(status),
@@ -259,6 +306,18 @@ hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io
 	.info(save_info)
 );
 
+// LLAPI12 BEGIN bridge
+gx4000_llapi_bridge llapi_bridge (
+    .clk_50(CLK_50M), .clk_sys(clk_sys),
+    .reset(RESET | ~locked | reset_apply), .snac_active(|snac_player),
+    .osd_open(OSD_STATUS), .vblank(vbl),
+    .profile_0(llapi_profile_0), .profile_1(llapi_profile_1),
+    .user_in(USER_IN), .user_out(llapi_user_out),
+    .usb_joy_0(joy1_host), .usb_joy_1(joy2_host),
+    .joy_0(joy1_usb), .joy_1(joy2_usb),
+    .connected(llapi_connected), .guide_state(llapi_guide_state)
+);
+// LLAPI12 END bridge
 wire        rom_download = ioctl_download && rom_route_active;
 wire        tape_download = ioctl_download && (ioctl_index == 4);
 wire        dan_download = ioctl_download && (ioctl_index == 5);
@@ -1336,7 +1395,7 @@ plus_menu_capability_mask menu_capability_mask
 	.plus_has_fdc(plus_has_fdc),
 	.plus_has_tape(plus_has_tape),
 	.sna_unavailable(sna_unavailable),
-	.status_menumask(status_menumask)
+	.status_menumask(native_status_menumask)
 );
 
 //////////////////// Plus cartridge path (P0) ///////////////////////////
