@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "reference_repository": "MiSTer-LLAPI/ColecoVision_MiSTer",
+  "reference_commit": "1525e35196f2dfbcb25159abe736af930f2d9dd1",
+  "reference_tree": "216bb0b1f717c5c880b0a194b15cfb3c6e6ceb73",
+  "byte_identical": {
+    "llapi/build_helpers/quartus_runner.py": "c4d22f784abe6cb19c93f3907d97d96d1f0137a0293280b18a196d773c1eb57e"
+  },
+  "evidence_functions_ast_equal": [
+    "sha256",
+    "fresh_file",
+    "read_report",
+    "finite_number",
+    "timing_evidence",
+    "constraints_evidence",
+    "synthesis_evidence"
+  ],
+  "evidence_constants_adapted": {
+    "required_sdc": [
+      "sys/sys_top.sdc",
+      "Amstrad.sdc",
+      "llapi/constraints.sdc"
+    ],
+    "project_revision": "Amstrad",
+    "core": "GX4000",
+    "raw_data_bits": 15,
+    "expected_net_bounds": 36
+  },
+  "new_required_gate": "native_regressions_passed from selected fork Verilator5.052 pin/index/selected benches and exact current input hashes",
+  "prior_llapi_parent": null,
+  "notes": [
+    "The reviewed parser logic is reused; GX4000 acceptance is not copied from another core.",
+    "The source fork gate, functional inventory and required native regression receipt are specific to this candidate."
+  ]
+}
