@@ -3,6 +3,7 @@
 import hashlib
 from pathlib import Path
 import re
+import runpy
 import subprocess
 
 UPSTREAM = "065d7ec13320e4a2ef0f8f8147179a0d6fa5600f"
@@ -48,10 +49,28 @@ def extract(root, destination):
     assert (root / ".github/workflows/build.yml").read_text() == workflow.replace(
         "  push:\n    paths-ignore:", "  push:\n    # This reviewed LLAPI branch has its own pinned compiler/evidence workflow.\n    branches-ignore: [feature/llapi12-default-on]\n    paths-ignore:")
     assert (root / "sim/TESTS.md").read_bytes().startswith(original(root, "sim/TESTS.md"))
+    # The new port is an intentional public addition. Apart from its explicit
+    # file list and workflow, preserve the upstream publication policy exactly.
+    policy_path = root / "scripts/ci/check-public-tree.py"
+    policy_source = policy_path.read_text()
+    restored_policy, count = re.subn(r"^# LLAPI12 BEGIN public paths\n.*?^# LLAPI12 END public paths\n",
+                                    "", policy_source, flags=re.M | re.S)
+    assert count == 1
+    workflow_line = '    ".github/workflows/gx4000-llapi12.yml",\n'
+    assert restored_policy.count(workflow_line) == 1
+    restored_policy = restored_policy.replace(workflow_line, "").replace(" | PUBLIC_LLAPI:", ":")
+    assert restored_policy.encode() == original(root, "scripts/ci/check-public-tree.py")
+    policy = runpy.run_path(str(policy_path))
+    public_paths = set(subprocess.check_output(["git", "ls-files", "llapi"], cwd=root).decode().splitlines())
+    assert policy["PUBLIC_LLAPI"] == public_paths
+    assert all(policy["allowed"](name) for name in public_paths)
+    for private in ("llapi/PRIVATE.md", "llapi/reports/BUILD.json", "llapi/tests/unreviewed.py",
+                    "llapi/extra.rbf", "local/dev/AGENTS.md"):
+        assert not policy["allowed"](private), private
     # Compare Git blob objects locally, without downloading historical RBFs.
     rows = subprocess.check_output(["git", "ls-tree", "-r", "--format=%(objectname)\t%(path)", UPSTREAM], cwd=root).decode().splitlines()
     compared = []
-    exceptions = {"Amstrad.sv", "Amstrad.qsf", "files.qip", ".github/workflows/build.yml", "sim/TESTS.md"}
+    exceptions = {"Amstrad.sv", "Amstrad.qsf", "files.qip", ".github/workflows/build.yml", "sim/TESTS.md", "scripts/ci/check-public-tree.py"}
     for row in rows:
         digest, name = row.split("\t", 1)
         if name in exceptions or name.lower().endswith(".rbf"):
