@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Native failure, omitted benches or stale source must block compilation."""
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tempfile
+import subprocess
+import unittest
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import build_candidate as build
+from build_helpers.functional import source_paths
+from build_helpers.latest_upstream import UPSTREAM_SHA
+from build_helpers.native import native_evidence, REQUIRED_BENCHES, REQUIRED_COMMANDS, VERILATOR_COMMIT
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def fixture():
+    return {"accepted": True, "upstream_reference": UPSTREAM_SHA,
+            "verilator_expected_commit": VERILATOR_COMMIT,
+            "verilator_version": "Verilator 5.052 2026-09-05 rev v5.052",
+            "selected_benches": sorted(REQUIRED_BENCHES),
+            "commands": [{"case": name, "returncode": 0} for name in sorted(REQUIRED_COMMANDS)],
+            "sources_sha256": {name: hashlib.sha256((ROOT/name).read_bytes()).hexdigest()
+                               for name in sorted(source_paths(ROOT))}}
+
+
+class NativeBindingTests(unittest.TestCase):
+    def test_native_workflow_requires_tools_in_simulation_and_preserves_every_gate(self):
+        sys.path.insert(0, str(ROOT / "llapi/tests"))
+        from extract_native_routes import check_native_workflow, NATIVE_LLAPI_TOOLS_STEP
+        source = (ROOT / ".github/workflows/build.yml").read_text()
+        upstream = subprocess.check_output(
+            ["git", "show", UPSTREAM_SHA + ":.github/workflows/build.yml"], cwd=ROOT, text=True)
+        check_native_workflow(source, upstream)
+        no_tools = source.replace(NATIVE_LLAPI_TOOLS_STEP, "")
+        cases = {
+            "missing_tools": no_tools,
+            "missing_icarus": source.replace("install -y iverilog tcl", "install -y tcl"),
+            "missing_tcl": source.replace("install -y iverilog tcl", "install -y iverilog"),
+            "tools_in_wrong_job": no_tools.replace("      - name: Test production-T80 policy\n",
+                NATIVE_LLAPI_TOOLS_STEP + "      - name: Test production-T80 policy\n", 1),
+            "removed_native_run_gate": source.replace(' --head "$head_sha" --run', ' --head "$head_sha"'),
+            "removed_lint_gate": source.replace("          make -C sim lint\n", ""),
+        }
+        for label, changed in cases.items():
+            with self.subTest(case=label):
+                self.assertNotEqual(source, changed)
+                with self.assertRaises(AssertionError):
+                    check_native_workflow(changed, upstream)
+
+    def test_exact_native_receipt_is_preserved(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary)/"NATIVE-VALIDATION.json"
+            path.write_text(json.dumps(fixture()))
+            archive = Path(temporary)/"archive/receipt.json"
+            self.assertTrue(native_evidence(path, ROOT, archive)["accepted"])
+            self.assertEqual(path.read_bytes(), archive.read_bytes())
+
+    def test_failed_missing_wrong_tool_or_stale_receipts_are_rejected(self):
+        good = fixture(); cases=[]
+        for key,value in (("accepted", False), ("upstream_reference", "0"*40),
+                          ("verilator_expected_commit", "0"*40),
+                          ("verilator_version", "Verilator 5.006 old")):
+            bad=deepcopy(good);bad[key]=value;cases.append(bad)
+        bad=deepcopy(good);bad["commands"][0]["returncode"]=1;cases.append(bad)
+        bad=deepcopy(good);bad["commands"].pop();cases.append(bad)
+        bad=deepcopy(good);bad["selected_benches"].pop();cases.append(bad)
+        bad=deepcopy(good);bad["sources_sha256"]["Amstrad.sv"]="0"*64;cases.append(bad)
+        with tempfile.TemporaryDirectory() as temporary:
+            path=Path(temporary)/"receipt.json"
+            for index,bad in enumerate(cases):
+                with self.subTest(case=index):
+                    path.write_text(json.dumps(bad))
+                    self.assertFalse(native_evidence(path,ROOT)["accepted"])
+            path.unlink();self.assertFalse(native_evidence(path,ROOT)["accepted"])
+
+    def test_native_failure_stops_before_compiler_image(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary)/"source";(root/"sys").mkdir(parents=True)
+            (root/"sys/sys_top.sdc").write_text("# fixture\n")
+            with mock.patch.object(build,"ROOT",root), \
+                 mock.patch.object(build,"preflight",return_value=["sys/sys_top.sdc"]), \
+                 mock.patch.object(build,"git",return_value="0"*40), \
+                 mock.patch.object(build,"latest_upstream_evidence",return_value={"accepted":True}), \
+                 mock.patch.object(build,"functional_evidence",return_value={"accepted":True}), \
+                 mock.patch.object(build,"native_evidence",return_value={"accepted":False,"error":"native failed"}), \
+                 mock.patch.object(build,"run_command") as compiler:
+                result=build.build_candidate("Amstrad",root/"reports")
+            compiler.assert_not_called()
+            self.assertFalse(result["native_regressions_passed"])
+            self.assertFalse(result["compile_and_timing_passed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
