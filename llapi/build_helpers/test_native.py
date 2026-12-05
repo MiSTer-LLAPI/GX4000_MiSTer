@@ -85,6 +85,36 @@ class NativeBindingTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     check_native_workflow(changed, upstream)
 
+    def test_production_budget_is_exact_and_preserves_every_other_job_and_gate(self):
+        sys.path.insert(0, str(ROOT / "llapi/tests"))
+        from extract_native_routes import check_native_workflow
+        source = (ROOT / ".github/workflows/build.yml").read_text()
+        upstream = subprocess.check_output(
+            ["git", "show", UPSTREAM_SHA + ":.github/workflows/build.yml"], cwd=ROOT, text=True)
+        check_native_workflow(source, upstream)
+        budget = "    timeout-minutes: 45\n    env:\n      GHDL_VERSION: 6.0.0\n"
+        simulation_budget = "    timeout-minutes: 60\n"
+        self.assertEqual(source.count(budget), 1)
+        self.assertEqual(source.count(simulation_budget), 1)
+        old_budget = source.replace(budget, budget.replace("45", "30"))
+        gate_start = source.index("          # Production-T80 gate:")
+        gate_end = source.index("          # End production-T80 gate.\n") + len("          # End production-T80 gate.\n")
+        cases = {
+            "old_budget": old_budget,
+            "wrong_budget": source.replace(budget, budget.replace("45", "60")),
+            "missing_budget": source.replace(budget, budget.replace("    timeout-minutes: 45\n", "")),
+            "budget_in_simulation": old_budget.replace(simulation_budget, "    timeout-minutes: 45\n"),
+            "changed_other_job_budget": source.replace(simulation_budget, "    timeout-minutes: 45\n"),
+            "removed_production_required_gate": source[:gate_start] + source[gate_end:],
+            "accepted_cancelled_production": source.replace("success:full:success|success:snapshot:success|success:none:skipped)",
+                "success:full:success|success:full:cancelled|success:snapshot:success|success:none:skipped)"),
+        }
+        for label, changed in cases.items():
+            with self.subTest(case=label):
+                self.assertNotEqual(source, changed)
+                with self.assertRaises(AssertionError):
+                    check_native_workflow(changed, upstream)
+
     def test_exact_native_receipt_is_preserved(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)/"NATIVE-VALIDATION.json"
