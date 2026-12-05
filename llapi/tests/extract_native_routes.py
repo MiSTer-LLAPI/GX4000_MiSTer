@@ -65,6 +65,17 @@ def original(root, name):
     return subprocess.check_output(["git", "show", UPSTREAM + ":" + name], cwd=root)
 
 
+def check_native_qsf(source, upstream):
+    edits = (
+        (b'LAST_QUARTUS_VERSION "17.0.2 Standard Edition"', b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"'),
+        (b'set_global_assignment -name SEED 1\r\n', b'set_global_assignment -name SEED 2\r\n'),
+    )
+    for before, after in edits:
+        assert upstream.count(before) == 1, "The pinned upstream QSF declaration or seed changed"
+        upstream = upstream.replace(before, after, 1)
+    assert source == upstream, "Native QSF differs beyond the exact Lite declaration and single SEED 1-to-2 retry"
+
+
 def extract(root, destination):
     root = Path(root)
     source = (root / "Amstrad.sv").read_text()
@@ -85,10 +96,7 @@ def extract(root, destination):
     upstream_top = original(root, "Amstrad.sv")
     assert restored.encode() == upstream_top, "A native machine/video/keyboard/snapshot statement changed"
     assert (root / "files.qip").read_bytes().startswith(original(root, "files.qip"))
-    qsf = original(root, "Amstrad.qsf")
-    before = b'LAST_QUARTUS_VERSION "17.0.2 Standard Edition"'
-    assert qsf.count(before) == 1
-    assert (root / "Amstrad.qsf").read_bytes() == qsf.replace(before, b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"')
+    check_native_qsf((root / "Amstrad.qsf").read_bytes(), original(root, "Amstrad.qsf"))
     check_native_workflow((root / ".github/workflows/build.yml").read_text(),
                           original(root, ".github/workflows/build.yml").decode())
     assert (root / "sim/TESTS.md").read_bytes().startswith(original(root, "sim/TESTS.md"))
