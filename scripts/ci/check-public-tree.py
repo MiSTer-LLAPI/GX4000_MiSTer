@@ -64,6 +64,9 @@ PUBLIC_RTL_ASSETS = {
 # Reviewed public port sources, recipes and deterministic tests. Keep this
 # explicit: private working documents, generated logs and extra binaries remain
 # outside the publication boundary.
+# This native fixture header was added upstream without a public-path entry.
+# Allow this exact existing path, not arbitrary headers under sim/.
+PUBLIC_SIM_HEADERS = {"sim/plus/cartridge_test_image.h"}
 PUBLIC_LLAPI = {
     'llapi/BUILD-RECIPE.md',
     'llapi/GX4000_LLAPI12_Experimental.mgl',
@@ -106,7 +109,7 @@ LINK = re.compile(r"!?\[[^]]*\]\(([^)]+)\)")
 
 
 def allowed(path):
-    if path in TOP | PUBLIC_DOCS | PUBLIC_GITHUB | PUBLIC_SCRIPTS | PUBLIC_SIM_DOCS | PUBLIC_ROMS | PUBLIC_RTL_ASSETS | PUBLIC_LLAPI:
+    if path in TOP | PUBLIC_DOCS | PUBLIC_GITHUB | PUBLIC_SCRIPTS | PUBLIC_SIM_DOCS | PUBLIC_ROMS | PUBLIC_RTL_ASSETS | PUBLIC_LLAPI | PUBLIC_SIM_HEADERS:
         return True
     if path.startswith("rtl/"):
         return Path(path).suffix in {".v", ".sv", ".vhd", ".qip", ".cpp"} or Path(path).name in {"Makefile", ".gitignore"}
