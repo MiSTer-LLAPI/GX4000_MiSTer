@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "upstream_repository": "renaudguerin/Amstrad_MiSTer",
+  "upstream_branch": "master",
+  "upstream_commit": "665977e7cb7304fe68ea62bdd758af6640b48573",
+  "official_repository": "MiSTer-devel/Amstrad_MiSTer",
+  "source_repository": "MiSTer-LLAPI/GX4000_MiSTer",
+  "source_branch": "feature/llapi12-upstream-20261205",
+  "llapi_parent_commit": null,
+  "driver_version": "1.2",
+  "canonical_reference": "MiSTer-LLAPI/ColecoVision_MiSTer@1525e35196f2dfbcb25159abe736af930f2d9dd1",
+  "driver_sha256": "e25b23648bab350b452ddf95bc0c02bc0d53407a7751d3ca95de125f6c5de88a",
+  "adapter_sha256": "c049811ae75104598d4872e109aef84447cbd41024aec600795968194fb48e75",
+  "controller_id": {
+    "GX4000": 2
+  },
+  "physical_button_order_verified": false,
+  "default_profile": 0,
+  "manual_choices": [
+    "GX4000 LLAPI raw1/2",
+    "GX4000 LLAPI raw2/1",
+    "Digital LLAPI raw1/2/3",
+    "USB"
+  ],
+  "destination": "_SNAC+LLAPI Enhanced/_Experimental",
+  "fork_compatibility": "incomplete upstream; not resolved by this controller port",
+  "hardware_validation": "pending",
+  "default_on": true,
+  "osd_banner": "LLAPI 1.2 - Default On",
+  "guide_identity_changes_profile": false,
+  "launcher_path": "llapi/GX4000_LLAPI12_Experimental.mgl",
+  "launcher_sha256": "8850a72373d455cd0b046f9f2be69006bbf8d5f2f2a6ec8c81df698e6af56cba",
+  "launcher_model": "GX4000",
+  "direct_rbf_machine_default": "native CPC; use the supplied MGL for GX4000",
+  "previous_candidate_commit": "1c7d8ec49873ad02b9bd1f782fcb75c3a1d05c2e",
+  "previous_upstream_commit": "065d7ec13320e4a2ef0f8f8147179a0d6fa5600f",
+  "upstream_commits_integrated": 40,
+  "profile_status_fields": {
+    "port_1": [
+      46,
+      45
+    ],
+    "port_2": [
+      48,
+      47
+    ]
+  },
+  "guide_menu_mask_bits": {
+    "port_1": [
+      10,
+      11,
+      13
+    ],
+    "port_2": [
+      0,
+      14,
+      15
+    ]
+  },
+  "native_plus_display_status_field": [
+    58,
+    56
+  ],
+  "llapi_menu_pages": [
+    7,
+    8
+  ]
+}
