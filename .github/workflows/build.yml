@@ -2,8 +2,8 @@ name: Build core
 
 on:
   push:
-    # This reviewed LLAPI branch has its own pinned compiler/evidence workflow.
-    branches-ignore: [feature/llapi12-default-on]
+    # These reviewed LLAPI branches have their own pinned compiler/evidence workflow.
+    branches-ignore: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
