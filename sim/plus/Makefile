@@ -42,6 +42,13 @@ ROM_PRESENCE_OBJ_DIR  := $(OBJ_DIR)/rom_presence
 ROM_PRESENCE_TEST_SRC := $(abspath rom_presence_test.cpp)
 ROM_PRESENCE_TEST_BIN := $(ROM_PRESENCE_OBJ_DIR)/rom_presence_tests
 
+CLASSIC_ROM_TOP      := classic_rom_loader_test_top
+CLASSIC_ROM_RTL      := $(abspath classic_rom_loader_test_top.v ../../rtl/classic_rom_loader.v \
+	../../rtl/classic_cro_parser.v ../../rtl/rom_loader_route.v ../../rtl/rom_presence_map.v ../../rtl/Amstrad_MMU.v)
+CLASSIC_ROM_OBJ_DIR  := $(OBJ_DIR)/classic_rom_loader
+CLASSIC_ROM_TEST_SRC := $(abspath classic_rom_loader_test.cpp)
+CLASSIC_ROM_TEST_BIN := $(CLASSIC_ROM_OBJ_DIR)/classic_rom_loader_tests
+
 LEGACY_CART_TOP      := plus_legacy_cart_gate
 LEGACY_CART_RTL      := $(abspath ../../rtl/plus/plus_legacy_cart_gate.v)
 LEGACY_CART_OBJ_DIR  := obj_dir/plus_legacy_cart_gate
@@ -81,6 +88,13 @@ PARSER_OBJ_DIR  := obj_dir/plus_cpr_parser
 PARSER_TEST_SRC := $(abspath plus_cpr_parser_test.cpp)
 PARSER_TEST_BIN := $(PARSER_OBJ_DIR)/plus_cpr_parser_tests
 
+CRO_PARSER_TOP      := plus_cartridge_loader
+CRO_PARSER_RTL      := $(PARSER_RTL) $(abspath ../../rtl/plus/plus_cartridge_loader.v ../../rtl/classic_cro_parser.v)
+CRO_PARSER_OBJ_DIR  := obj_dir/plus_cro_parser
+CRO_PARSER_TEST_SRC := $(abspath plus_cro_parser_test.cpp)
+CRO_PARSER_TEST_BIN := $(CRO_PARSER_OBJ_DIR)/plus_cro_parser_tests
+CART_TEST_IMAGE     := cartridge_test_image.h
+
 MMU_TOP      := plus_mmu
 MMU_RTL      := $(abspath ../../rtl/plus/plus_mmu.v)
 MMU_DEPS     := $(abspath ../../rtl/plus/asic_unlock.v)
@@ -91,7 +105,7 @@ MMU_TEST_BIN := $(MMU_OBJ_DIR)/plus_mmu_tests
 P0BOOT_TOP      := p0_boot_test_top
 P0BOOT_TEST_TOP := $(abspath p0_boot_test_top.v)
 P0BOOT_SDRAM    := $(abspath ../../rtl/sdram.v)
-P0BOOT_PARSER   := $(abspath ../../rtl/plus/plus_cpr_parser.v)
+P0BOOT_PARSER   := $(CRO_PARSER_RTL)
 P0BOOT_MEMORY   := $(abspath ../../rtl/plus/plus_cartridge_memory.v)
 P0BOOT_MMU      := $(abspath ../../rtl/plus/plus_mmu.v)
 P0BOOT_UNLOCK   := $(abspath ../../rtl/plus/asic_unlock.v)
@@ -389,8 +403,8 @@ P10DMAMOBO_OBJ_DIR  := obj_dir/p10_dma_mobo
 P10DMAMOBO_TEST_SRC := $(abspath p10_dma_mobo_test.cpp)
 P10DMAMOBO_TEST_BIN := $(P10DMAMOBO_OBJ_DIR)/p10_dma_mobo_tests
 
-TEST_BINS := $(ASIC_TEST_BIN) $(ASICVID_TEST_BIN) $(B6_MENU_TEST_BIN) $(DAN_BOUNDS_TEST_BIN) $(ROM_ROUTE_TEST_BIN) $(ROM_PRESENCE_TEST_BIN) $(LEGACY_CART_TEST_BIN) $(MEMORY_TEST_BIN) \
-	$(MEMORY_MIN_TEST_BIN) $(SDRAM_TEST_BIN) $(PARSER_TEST_BIN) $(MMU_TEST_BIN) $(P0BOOT_TEST_BIN) \
+TEST_BINS := $(ASIC_TEST_BIN) $(ASICVID_TEST_BIN) $(B6_MENU_TEST_BIN) $(DAN_BOUNDS_TEST_BIN) $(ROM_ROUTE_TEST_BIN) $(ROM_PRESENCE_TEST_BIN) $(CLASSIC_ROM_TEST_BIN) $(LEGACY_CART_TEST_BIN) $(MEMORY_TEST_BIN) \
+	$(MEMORY_MIN_TEST_BIN) $(SDRAM_TEST_BIN) $(PARSER_TEST_BIN) $(CRO_PARSER_TEST_BIN) $(MMU_TEST_BIN) $(P0BOOT_TEST_BIN) \
 	$(GADIFF_TEST_BIN) $(P1VID_TEST_BIN) $(MOBO_TEST_BIN) \
 	$(AREGS_TEST_BIN) $(SPRRAM_TEST_BIN) $(PRI_TEST_BIN) $(SPRITES_TEST_BIN) $(D3_TEST_BIN) $(SPRREGS_TEST_BIN) $(SPRMULTI_TEST_BIN) $(DMA_TEST_BIN) $(P8_TEST_BIN) $(P10BOOT_TEST_BIN) $(B7_TEST_BIN)
 
@@ -620,6 +634,11 @@ $(ROM_ROUTE_TEST_BIN): $(ROM_ROUTE_RTL) $(ROM_ROUTE_TEST_SRC) Makefile | $(OBJ_D
 		--Mdir $(ROM_ROUTE_OBJ_DIR) -CFLAGS "$(CXXFLAGS)" \
 		-o $(notdir $(ROM_ROUTE_TEST_BIN)) $(ROM_ROUTE_RTL) $(ROM_ROUTE_TEST_SRC)
 
+$(CLASSIC_ROM_TEST_BIN): $(CLASSIC_ROM_RTL) $(CLASSIC_ROM_TEST_SRC) Makefile | $(OBJ_DIR)
+	$(VERILATOR) $(VERILATOR_FLAGS) --top-module $(CLASSIC_ROM_TOP) -Wno-CASEX -Wno-fatal \
+		--Mdir $(CLASSIC_ROM_OBJ_DIR) -CFLAGS "$(CXXFLAGS)" \
+		-o $(notdir $(CLASSIC_ROM_TEST_BIN)) $(CLASSIC_ROM_RTL) $(CLASSIC_ROM_TEST_SRC)
+
 $(ROM_PRESENCE_TEST_BIN): $(ROM_PRESENCE_RTL) $(ROM_PRESENCE_TEST_SRC) Makefile | $(OBJ_DIR)
 	$(VERILATOR) $(VERILATOR_FLAGS) --top-module $(ROM_PRESENCE_TOP) -Wno-CASEX \
 		--Mdir $(ROM_PRESENCE_OBJ_DIR) -CFLAGS "$(CXXFLAGS)" \
@@ -653,12 +672,17 @@ $(PARSER_TEST_BIN): $(PARSER_RTL) $(PARSER_TEST_SRC) Makefile | $(OBJ_DIR)
 		--Mdir $(PARSER_OBJ_DIR) -CFLAGS "$(CXXFLAGS)" \
 		-o $(notdir $(PARSER_TEST_BIN)) $(PARSER_RTL) $(PARSER_TEST_SRC)
 
+$(CRO_PARSER_TEST_BIN): $(CRO_PARSER_RTL) $(CRO_PARSER_TEST_SRC) $(CART_TEST_IMAGE) Makefile | $(OBJ_DIR)
+	$(VERILATOR) $(VERILATOR_FLAGS) --top-module $(CRO_PARSER_TOP) -Wno-PINCONNECTEMPTY \
+		--Mdir $(CRO_PARSER_OBJ_DIR) -CFLAGS "$(CXXFLAGS)" \
+		-o $(notdir $(CRO_PARSER_TEST_BIN)) $(CRO_PARSER_RTL) $(CRO_PARSER_TEST_SRC)
+
 $(MMU_TEST_BIN): $(MMU_RTL) $(MMU_DEPS) $(MMU_TEST_SRC) Makefile | $(OBJ_DIR)
 	$(VERILATOR) $(VERILATOR_FLAGS) --top-module $(MMU_TOP) \
 		--Mdir $(MMU_OBJ_DIR) -CFLAGS "$(CXXFLAGS)" \
 		-o $(notdir $(MMU_TEST_BIN)) $(MMU_RTL) $(MMU_DEPS) $(MMU_TEST_SRC)
 
-$(P0BOOT_TEST_BIN): $(P0BOOT_TEST_TOP) $(P0BOOT_SDRAM) $(P0BOOT_PARSER) $(P0BOOT_MEMORY) $(P0BOOT_MMU) $(P0BOOT_UNLOCK) $(P0BOOT_TEST_SRC) Makefile | $(OBJ_DIR)
+$(P0BOOT_TEST_BIN): $(P0BOOT_TEST_TOP) $(P0BOOT_SDRAM) $(P0BOOT_PARSER) $(P0BOOT_MEMORY) $(P0BOOT_MMU) $(P0BOOT_UNLOCK) $(P0BOOT_TEST_SRC) $(CART_TEST_IMAGE) Makefile | $(OBJ_DIR)
 	$(VERILATOR) $(VERILATOR_FLAGS) --top-module $(P0BOOT_TOP) \
 		--Mdir $(P0BOOT_OBJ_DIR) -Wno-fatal -CFLAGS "$(CXXFLAGS)" \
 		-o $(notdir $(P0BOOT_TEST_BIN)) $(P0BOOT_TEST_TOP) $(P0BOOT_PARSER) \
@@ -858,6 +882,9 @@ lint: motherboard-lint
 	$(VERILATOR) --lint-only --language 1364-2001 \
 		--top-module $(ROM_ROUTE_TOP) -Wall $(ROM_ROUTE_RTL)
 	$(VERILATOR) --lint-only --language 1364-2001 \
+		--top-module classic_rom_loader -Wall $(abspath ../../rtl/classic_rom_loader.v \
+		../../rtl/classic_cro_parser.v ../../rtl/rom_loader_route.v)
+	$(VERILATOR) --lint-only --language 1364-2001 \
 		--top-module $(LEGACY_CART_TOP) -Wall $(LEGACY_CART_RTL)
 	$(VERILATOR) --lint-only --language 1364-2001 \
 		--top-module $(MEMORY_TOP) -Wall $(MEMORY_RTL)
@@ -870,6 +897,8 @@ lint: motherboard-lint
 		--top-module $(SNA_STREAM_TOP) -Wall -Wno-fatal $(SNA_STREAM_TEST_TOP) $(SNA_STREAM_RTL)
 	$(VERILATOR) --lint-only --language 1364-2001 \
 		--top-module $(PARSER_TOP) -Wall $(PARSER_RTL)
+	$(VERILATOR) --lint-only --language 1364-2001 \
+		--top-module $(CRO_PARSER_TOP) -Wall -Wno-PINCONNECTEMPTY $(CRO_PARSER_RTL)
 	$(VERILATOR) --lint-only --language 1364-2001 \
 		--top-module $(MMU_TOP) -Wall $(MMU_RTL) $(MMU_DEPS)
 	$(VERILATOR) --lint-only --language 1364-2001 \
@@ -1039,7 +1068,10 @@ $(B6_DYNAMIC_BIN) $(B6_LAYERS_BIN): $(P10BOOT_TEST_TOP) $(B7_RTL) $(B6_VIDEO_RTL
 $(B6_DYNAMIC_BIN): b6_dynamic_test.cpp
 $(B6_LAYERS_BIN): b6_plus_layers_test.cpp
 
-B16_RTL := $(abspath b16_load_model_test_top.v) $(abspath ../../rtl/plus/plus_load_model.v) $(abspath ../../rtl/plus/plus_sna_apply.v)
+B16_RTL := $(abspath b16_load_model_test_top.v) $(abspath ../../rtl/plus/plus_load_model.v) $(abspath ../../rtl/plus/plus_sna_apply.v) \
+	$(abspath ../../rtl/plus/plus_model_select.v) $(abspath ../../rtl/classic_crtc_select.v) \
+	$(abspath ../../rtl/hardware_apply_pending.v) $(abspath ../../rtl/plus/plus_legacy_cart_gate.v) \
+	$(abspath ../../rtl/plus/plus_menu_capability_mask.v)
 B16_BIN := obj_dir/b16_load_model/b16_load_model_tests
 $(B16_BIN): $(B16_RTL) b16_load_model_test.cpp Makefile
 	mkdir -p obj_dir/b16_load_model

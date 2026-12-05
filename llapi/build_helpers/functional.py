@@ -12,6 +12,8 @@ REQUIRED_CASES = {
     "serial_half7813", "serial_half31001", "cdc_inventory",
 }
 FIXED_SOURCES = {
+    ".github/workflows/build.yml", ".github/workflows/gx4000-llapi12.yml",
+    "scripts/ci/check-public-tree.py",
     "Amstrad.qpf", "Amstrad.qsf", "Amstrad.sv", "Amstrad.sdc", "files.qip",
     "llapi/UPSTREAM.json", "llapi/constraints.sdc", "llapi/GX4000_LLAPI12_Experimental.mgl",
     "llapi/rtl/llapi_protocol.sv", "llapi/rtl/llapi_controller_port.sv",

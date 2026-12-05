@@ -192,6 +192,11 @@ jobs:
           "$RUNNER_TEMP/amstrad-tests/bin/python" -m pip install --disable-pip-version-check Pillow
           echo "$RUNNER_TEMP/amstrad-tests/bin" >> "$GITHUB_PATH"
 
+      - name: Install LLAPI verification tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y iverilog tcl
+
       - name: Run selected behavioral tests and lint
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -274,7 +279,7 @@ jobs:
     # publishes no arm64 Linux build for the Quartus VM, and that runner is
     # reserved for synthesis.
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       GHDL_VERSION: 6.0.0
       GHDL_ASSET: ghdl-llvm-6.0.0-ubuntu24.04-x86_64.tar.gz
@@ -287,6 +292,15 @@ jobs:
           # crtc-t80-old-test extracts pre-B8 engines with git show.
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Fetch pinned historical CRTC engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          historical_commit=d46609d066aafb6b182fd6fa504a91719500cd91
+          git fetch --no-tags https://github.com/renaudguerin/Amstrad_MiSTer.git "$historical_commit"
+          test "$(git rev-parse "$historical_commit:rtl/crtc_type0_engine.v")" = 169d958bedeaaf08496f92f538aae1ee878de0da
+          test "$(git rev-parse "$historical_commit:rtl/crtc_type1_engine.v")" = f00866b16572f0bd468229a85a3017a8a1aa20c8
 
       - name: Set up pinned Verilator
         uses: ./.github/actions/setup-verilator

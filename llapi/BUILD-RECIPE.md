@@ -14,6 +14,42 @@ The single `validate-and-compile` job in `gx4000-llapi12.yml` runs on
 Do not add a second dispatch when that push run exists. The inherited
 `build.yml` ignores both branches for push
 events; its other behavior and the public-tree workflow are preserved.
+The inherited workflow still runs its complete pull-request gates. Its
+simulation job explicitly installs Icarus and Tcl before the selected benches
+and lint, because that selection can include the LLAPI bench. The exact
+workflow guard permits only this prerequisite step, the historical-engine
+fetch and measured production-T80 budget below, and the two push branch
+exclusions. It rejects missing tools, moving prerequisites after their tests
+or removing any native test/lint gate.
+Both workflow files and the public-path policy are included in the validation
+receipt's source hashes.
+
+The production-T80 job explicitly fetches the immutable upstream commit
+`d46609d066aafb6b182fd6fa504a91719500cd91` from
+`https://github.com/renaudguerin/Amstrad_MiSTer.git` before running its tests.
+That historical negative control is not reachable from this fork's current
+branches, so a full checkout alone does not provide it. The job checks the
+original Git blobs `169d958bedeaaf08496f92f538aae1ee878de0da` (type 0) and
+`f00866b16572f0bd468229a85a3017a8a1aa20c8` (type 1). The upstream Makefile,
+frozen engine transformations, four required B8 failure signatures and all
+production-T80 benches remain unchanged. The fetch updates no checkout or
+tracked source. Exact workflow guards reject a mutable ref, changed remote,
+changed or omitted blob check, ignored fetch failure or missing negative gate.
+
+The production-T80 job has a 45-minute runner budget. In
+[run 47499110746, job 145609012726](https://github.com/MiSTer-LLAPI/GX4000_MiSTer/actions/runs/47499110746/job/145609012726),
+the complete target list reached its last test, `ascal_field_test: PASS`, at
+`2026-12-05T08:57:07.7627803Z`; `make` left at `08:57:07.7707576Z`, and the
+runner cancelled the step at `08:57:07.7824839Z`. GitHub annotated the job as
+exceeding its 30-minute maximum. The current-engine tests passed 14/14 and
+the frozen-engine discriminator recognized all four required B8 failures;
+the remaining targets completed through the final scaler test. Native
+simulation and synthesis passed in that run, but its cancelled production
+job correctly failed the required gate. The additional 15 minutes provide
+headroom over the measured run; every target, assertion, toolchain pin and
+gate remains unchanged. The exact workflow guard rejects a different budget,
+applying it to another job or accepting a cancelled test job. A fresh complete
+pull-request run must pass all required checks before integration.
 
 1. Run the evidence rejection unit tests.
 2. Query the selected fork's live master, rejecting unavailable or changed
@@ -44,11 +80,34 @@ simulation must reject any future upstream use before those bits are reused.
 The full native top is byte-identical after removing the four marked LLAPI
 blocks and reversing the four documented input/mask substitutions.
 
-The QSF has one explicit compiler declaration change: `LAST_QUARTUS_VERSION`
+The QSF has two exact reviewed differences from upstream: `LAST_QUARTUS_VERSION`
 from `17.0.2 Standard Edition` to `17.0.2 Lite Edition`, matching the fork's
-documented compiler. A compiler rewrite of any tracked file remains fatal.
+documented compiler, and one explicit placement retry from `SEED 1` to `SEED 2`.
+Every other QSF byte, including its line endings, is preserved. Both the native
+source guard and compiler preflight reject another seed, an omitted or duplicate
+seed, an extra setting or a compiler rewrite of any tracked file.
 The native `Amstrad.sdc`, `sys/sys_top.sdc` and timing report hook are unchanged.
 Their existing timing exceptions and diagnostics remain visible in evidence.
+
+The retry follows [native PR run 47503337170](https://github.com/MiSTer-LLAPI/GX4000_MiSTer/actions/runs/47503337170),
+which passed the full production-T80 and behavioral gates but failed setup
+at -0.097 ns (TNS -0.190 ns) after compilation. The worst path starts at
+`plus_load_model|plus_model[1]` and ends at `CRTC|vsync_mid_arm_OTERM196`;
+the next endpoint is `CRTC|VSYNC_r_OTERM83_OTERM2685` at -0.093 ns.
+Its 15 logic levels span snapshot hold, GateArray and native CRTC rollover
+logic, with 8.963 ns of routing and 6.183 ns of cell delay. Hold, recovery,
+removal and minimum-pulse-width summaries remained positive. This measured
+failure remains rejected; seed 2 is a single placement trial, not a timing
+waiver or a seed sweep. All RTL, clocks, SDCs, toolchains and native gates
+are unchanged, including the 45-minute production-T80 budget.
+
+The failed run compiled synthetic PR merge
+`63182948a3835514c8a7c45aa5863091699f347d`, whose generated `BUILD_ID` differs
+from an earlier passing run. The normal date/commit build-ID generation is
+preserved. Equal tracked RTL therefore does not imply identical generated
+OSD constants or a reusable timing result. The new exact compiled source
+must pass fresh native and complete multicorner acceptance before publication.
+
 The upstream public-path policy omitted its new native fixture header
 `sim/plus/cartridge_test_image.h`; this integration permits that exact path.
 The source guard restores the upstream policy byte for byte after removing

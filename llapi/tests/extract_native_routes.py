@@ -15,10 +15,65 @@ CANONICAL = {
     "llapi/tests/tb_llapi12_port.sv": "38e551c7ba626255b8b1b6797834e6a1ba77f9195f83fc6b1127515854692eb3",
     "llapi/tests/tb_snapshot_cdc.sv": "f547391f5883f95b42caaf0000e8dbe13985e61d07c87cc2c96feba890656400",
 }
+NATIVE_LLAPI_TOOLS_STEP = """      - name: Install LLAPI verification tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y iverilog tcl
+
+"""
+NATIVE_HISTORICAL_ENGINES_STEP = """      - name: Fetch pinned historical CRTC engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          historical_commit=d46609d066aafb6b182fd6fa504a91719500cd91
+          git fetch --no-tags https://github.com/renaudguerin/Amstrad_MiSTer.git "$historical_commit"
+          test "$(git rev-parse "$historical_commit:rtl/crtc_type0_engine.v")" = 169d958bedeaaf08496f92f538aae1ee878de0da
+          test "$(git rev-parse "$historical_commit:rtl/crtc_type1_engine.v")" = f00866b16572f0bd468229a85a3017a8a1aa20c8
+
+"""
+
+
+def check_native_workflow(source, upstream):
+    # Keep every native gate and job intact. The only adaptations are the
+    # reviewed branch exclusions and real prerequisites for the LLAPI bench
+    # selected by the native simulation job, plus the immutable historical
+    # engines already required by the unchanged production-T80 discriminator
+    # and its measured 45-minute runner budget. No other job budget changes.
+    push = "  push:\n    paths-ignore:"
+    replacement = "  push:\n    # These reviewed LLAPI branches have their own pinned compiler/evidence workflow.\n    branches-ignore: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]\n    paths-ignore:"
+    tests = "      - name: Run selected behavioral tests and lint\n"
+    historical_checkout = """          # crtc-t80-old-test extracts pre-B8 engines with git show.
+          fetch-depth: 0
+          persist-credentials: false
+
+"""
+    production_budget = """    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GHDL_VERSION: 6.0.0
+"""
+    assert upstream.count(push) == 1 and upstream.count(tests) == 1 and upstream.count(historical_checkout) == 1
+    assert upstream.count(production_budget) == 1
+    expected = upstream.replace(push, replacement, 1).replace(
+        tests, NATIVE_LLAPI_TOOLS_STEP + tests, 1).replace(
+        historical_checkout, historical_checkout + NATIVE_HISTORICAL_ENGINES_STEP, 1).replace(
+        production_budget, production_budget.replace("timeout-minutes: 30", "timeout-minutes: 45"), 1)
+    assert source == expected, "Native workflow differs beyond exact branch exclusions, simulation tools, pinned historical engines and production test budget"
 
 
 def original(root, name):
     return subprocess.check_output(["git", "show", UPSTREAM + ":" + name], cwd=root)
+
+
+def check_native_qsf(source, upstream):
+    edits = (
+        (b'LAST_QUARTUS_VERSION "17.0.2 Standard Edition"', b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"'),
+        (b'set_global_assignment -name SEED 1\r\n', b'set_global_assignment -name SEED 2\r\n'),
+    )
+    for before, after in edits:
+        assert upstream.count(before) == 1, "The pinned upstream QSF declaration or seed changed"
+        upstream = upstream.replace(before, after, 1)
+    assert source == upstream, "Native QSF differs beyond the exact Lite declaration and single SEED 1-to-2 retry"
 
 
 def extract(root, destination):
@@ -41,13 +96,9 @@ def extract(root, destination):
     upstream_top = original(root, "Amstrad.sv")
     assert restored.encode() == upstream_top, "A native machine/video/keyboard/snapshot statement changed"
     assert (root / "files.qip").read_bytes().startswith(original(root, "files.qip"))
-    qsf = original(root, "Amstrad.qsf")
-    before = b'LAST_QUARTUS_VERSION "17.0.2 Standard Edition"'
-    assert qsf.count(before) == 1
-    assert (root / "Amstrad.qsf").read_bytes() == qsf.replace(before, b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"')
-    workflow = original(root, ".github/workflows/build.yml").decode()
-    assert (root / ".github/workflows/build.yml").read_text() == workflow.replace(
-        "  push:\n    paths-ignore:", "  push:\n    # These reviewed LLAPI branches have their own pinned compiler/evidence workflow.\n    branches-ignore: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]\n    paths-ignore:")
+    check_native_qsf((root / "Amstrad.qsf").read_bytes(), original(root, "Amstrad.qsf"))
+    check_native_workflow((root / ".github/workflows/build.yml").read_text(),
+                          original(root, ".github/workflows/build.yml").decode())
     assert (root / "sim/TESTS.md").read_bytes().startswith(original(root, "sim/TESTS.md"))
     # The new port is an intentional public addition. Apart from its explicit
     # file list and workflow, preserve the upstream publication policy exactly.

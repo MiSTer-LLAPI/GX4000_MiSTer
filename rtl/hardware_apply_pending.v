@@ -1,0 +1,55 @@
+// Hardware options apply only through an explicit reset (reset_apply), so
+// browsing the OSD never switches hardware live. This module owns the
+// applied copy of the simple fields and reports whether any hardware field
+// shown in the menu differs from what the machine is running. The OSD then
+// offers "Reset & apply changes" instead of "Reset".
+//
+// Fields with extra apply rules are latched by their owners and only compared
+// here: CRTC (classic_crtc_select, deferred during a snapshot restore) and
+// Plus model (plus_load_model, also selected by CPR/SNA loads) and firmware
+// language (classic_rom_loader, which remaps ROM reads with it).
+//
+// To add a field: latch it below beside model/distributor (or take an
+// owner's requested/applied pair) and add its comparison to apply_pending.
+
+module hardware_apply_pending
+(
+	input            clk,
+	input            reset_apply,
+
+	// Latched here at reset_apply.
+	input      [1:0] model_requested,        // status[5:4]
+	input      [2:0] distributor_requested,  // status[44:42]
+	output reg [1:0] model = 2'd0,
+	output reg [2:0] distributor = 3'd0,
+
+	// Latched by their owners.
+	input      [1:0] crtc_requested,
+	input      [1:0] crtc_applied,
+	input      [1:0] plus_model_requested,
+	input      [1:0] plus_model_applied,
+	input      [1:0] language_requested,     // status[40:39]
+	input      [1:0] language_applied,
+
+	output           apply_pending
+);
+
+always @(posedge clk) begin
+	if (reset_apply) begin
+		model       <= model_requested;
+		distributor <= distributor_requested;
+	end
+end
+
+// Model, CRTC and language are classic-only and hidden (hC) unless the next
+// reset starts a classic machine, so they count only then. A Plus-model change
+// already counts on its own; switching back to Off shows them again.
+wire classic_requested = plus_model_requested == 2'd0;
+assign apply_pending = (distributor != distributor_requested) ||
+                       (plus_model_applied != plus_model_requested) ||
+                       (classic_requested &&
+                        ((model != model_requested) ||
+                         (crtc_applied != crtc_requested) ||
+                         (language_applied != language_requested)));
+
+endmodule

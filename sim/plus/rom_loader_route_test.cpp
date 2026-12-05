@@ -38,12 +38,13 @@ struct RouteResult {
 // rather than reading expected values back out of the new helper.
 RouteResult legacy_route(uint8_t ioctl_index, uint16_t chunk, uint16_t page) {
     RouteResult result{};
-    result.rom_active = ((ioctl_index & 0x1fU) < 4U) || ioctl_index == 7U;
+    // The retired F7 "Load CPC464 ROM" route (index 7, forced bank 2) is gone.
+    result.rom_active = (ioctl_index & 0x1fU) < 4U;
     result.promote = ((ioctl_index >> 6U) == 1U) || ((ioctl_index & 0x3fU) != 0U);
 
     if (ioctl_index != 0U) {
         result.addr_valid = true;
-        result.bank = ioctl_index == 7U ? 2U : (((ioctl_index >> 6U) == 3U) ? 1U : 0U);
+        result.bank = ((ioctl_index >> 6U) == 3U) ? 1U : 0U;
         result.dest_a_hi = (page & 0x100U) |
             (((page & 0xffU) + (chunk & 0xffU)) & 0xffU);
         return result;
@@ -114,8 +115,10 @@ bool check_exhaustive_equivalence(Vrom_loader_route& dut) {
     constexpr std::array<uint16_t, 6> pages = {0x000, 0x001, 0x0ff, 0x100, 0x1ee, 0x1ff};
     dut.selected_full = true; // retained from a previous direct transfer
     for (unsigned index = 0; index < 256; ++index) {
-        if (index == 9) continue; // new picker, checked below
+        if (index == 9 || index == 0x49) continue; // selected-slot picker, checked below
+        if (index == 2) continue;                   // ROM set (.cro), checked above
         for (unsigned chunk = 0; chunk < 2048; ++chunk) {
+            if (index == 0 && chunk >= 10 && chunk < 28) continue; // country blocks, checked above
             for (uint16_t page : pages) {
                 const RouteResult expected = legacy_route(index, chunk, page);
                 dut.ioctl_index = index;
@@ -151,17 +154,14 @@ const RouteExpectation kMainBundleCases[] = {
     {0, 0x1C000, 0x000, true, true, 1, 0x0FF, false, "Main bundle chunk 7: CPC664 MF2 -> bank 1, a_hi 0x0FF"},
     {0, 0x20000, 0x000, true, true, 2, 0x000, false, "Main bundle chunk 8: CPC464 OS -> bank 2, a_hi 0x000"},
     {0, 0x24000, 0x000, true, true, 2, 0x100, false, "Main bundle chunk 9: CPC464 BASIC -> bank 2, a_hi 0x100"},
-    {0, 0x28000, 0x000, true, false, 0, 0x000, false, "Main bundle chunk 10: unmapped overflow rejected"},
-    {0, 0x3C000, 0x000, true, false, 0, 0x000, false, "Main bundle chunk 15: unmapped overflow rejected"},
+    // Country blocks: French, Spanish, Danish; OS then BASIC for 6128, 664, 464.
+    {0, 0x28000, 0x000, true, true, 0, 0x002, false, "Bundle chunk 10: French 6128 OS -> bank 0, page 2"},
+    {0, 0x3C000, 0x000, true, true, 2, 0x003, false, "Bundle chunk 15: French 464 BASIC -> bank 2, page 3"},
+    {0, 0x44000, 0x000, true, true, 0, 0x005, false, "Bundle chunk 17: Spanish 6128 BASIC -> bank 0, page 5"},
+    {0, 0x60000, 0x000, true, true, 1, 0x006, false, "Bundle chunk 24: Danish 664 OS -> bank 1, page 6"},
+    {0, 0x6C000, 0x000, true, true, 2, 0x007, false, "Bundle chunk 27: Danish 464 BASIC -> bank 2, page 7"},
+    {0, 0x70000, 0x000, true, false, 0, 0x000, false, "Bundle chunk 28: unmapped overflow rejected"},
     {0, 0x1FFC000, 0x000, true, false, 0, 0x000, false, "Main bundle chunk 2047: max overflow rejected"}
-};
-
-// 2. Index 7 forced CPC464 route
-const RouteExpectation kIndex7Cases[] = {
-    {7, 0x00000, 0x000, true, true, 2, 0x000, true, "Index 7 CPC464 ROM: page 0x000 -> bank 2, a_hi 0x000"},
-    {7, 0x04000, 0x100, true, true, 2, 0x101, true, "Index 7 CPC464 ROM: page 0x100, chunk 1 -> bank 2, a_hi 0x101"},
-    {7, 0x08000, 0x107, true, true, 2, 0x109, true, "Index 7 CPC464 ROM: page 0x107, chunk 2 -> bank 2, a_hi 0x109"},
-    {7, 0x00000, 0x1EE, true, true, 2, 0x1EE, true, "Index 7 CPC464 ROM: page 0x1EE malformed -> bank 2, a_hi 0x1EE"}
 };
 
 // 3. Generic nonzero index bank selection and auto routes
@@ -180,13 +180,14 @@ const RouteExpectation kGenericCases[] = {
 
     // Generic slots 1, 2, 3
     {1, 0x00000, 0x000, true, true, 0, 0x000, true, "Index 1: bank 0, promote to bank 1"},
-    {2, 0x00000, 0x100, true, true, 0, 0x100, true, "Index 2: bank 0, promote to bank 1"},
+    {2, 0x00000, 0x100, false, true, 0, 0x100, true, "Index 2 (Load ROM set, parsed separately): rom_active false"},
     {3, 0x04000, 0x107, true, true, 0, 0x108, true, "Index 3: chunk 1, bank 0, promote to bank 1"},
 
     // Non-ROM download indices (must qualify rom_active = false)
     {4, 0x00000, 0x000, false, true, 0, 0x000, true,  "Index 4 (Tape): rom_active false"},
     {5, 0x00000, 0x000, false, true, 0, 0x000, true,  "Index 5 (Dandanator): rom_active false"},
     {6, 0x00000, 0x000, false, true, 0, 0x000, true,  "Index 6 (Snapshot): rom_active false"},
+    {7, 0x00000, 0x000, false, true, 0, 0x000, true,  "Index 7 (retired CPC464 ROM): rom_active false"},
     {8, 0x00000, 0x000, false, true, 0, 0x000, true,  "Index 8 (Plus CPR): rom_active false"},
     {0x14, 0x00000, 0x000, false, true, 0, 0x000, true,  "Index 0x14: rom_active false"},
     {0x1F, 0x00000, 0x000, false, true, 0, 0x000, true,  "Index 0x1F: rom_active false"}
@@ -198,6 +199,10 @@ const RouteExpectation kNumberedSlotCases[] = {
     {9, 0x00000, 0x1ff, true, true, 1, 0x100, false, "664 upper slot 0", 1, 1},
     {9, 0x00000, 0x1ee, true, true, 2, 0x10f, false, "464 upper slot 15", 2, 16},
     {9, 0x04000, 0x1ff, true, false, 0, 0x107, false, "oversize cannot write the next slot", 0, 8},
+    {0x49, 0x00000, 0x105, true, true, 1, 0x105, false, ".e05 into the selected 664 bank", 1, 0},
+    {0x49, 0x04000, 0x000, true, true, 2, 0x001, false, ".eZ0 second chunk continues past the lower ROM", 2, 0},
+    {0x49, 0x00000, 0x105, true, false, 3, 0x105, false, ".E?? rejected with no classic model selected", 3, 0},
+    {0x49, 0x04000, 0x105, true, true, 0, 0x106, false, ".E?? ignores selected_full left by a .ROM load", 0, 1, true},
     {9, 0x00000, 0x1ff, true, false, 0, 0x107, false, "address wrap cannot overwrite the completed slot", 0, 8, true},
     {9, 0x00000, 0x100, true, false, 3, 0x107, false, "reject Dandanator bank", 3, 8},
     {9, 0x00000, 0x100, true, false, 0, 0x110, false, "reject unlisted menu slot", 0, 17},
@@ -211,11 +216,6 @@ int main(int argc, char** argv) {
 
     // 1. Run main bundle tests
     for (const auto& test : kMainBundleCases) {
-        check_case(dut, test);
-    }
-
-    // 2. Run index 7 tests
-    for (const auto& test : kIndex7Cases) {
         check_case(dut, test);
     }
 

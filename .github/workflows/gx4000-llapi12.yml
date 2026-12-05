@@ -1,12 +1,12 @@
 name: GX4000 fork and LLAPI 1.2 default-on experimental build
 on:
   push:
-    branches: [feature/llapi12-default-on]
+    branches: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: gx4000-llapi12-default-on
+  group: gx4000-llapi12-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   validate-and-compile:

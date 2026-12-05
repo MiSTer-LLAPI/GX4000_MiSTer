@@ -51,6 +51,8 @@ class FunctionalBindingTests(unittest.TestCase):
         changed = deepcopy(good); changed["tests"][0] = changed["tests"][1]; cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"].pop("llapi/rtl/gx4000_llapi_bridge.sv"); cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"]["llapi/rtl/gx4000_llapi_bridge.sv"] = "0" * 64; cases.append(changed)
+        changed = deepcopy(good); changed["sources_sha256"].pop(".github/workflows/build.yml"); cases.append(changed)
+        changed = deepcopy(good); changed["sources_sha256"][".github/workflows/build.yml"] = "0" * 64; cases.append(changed)
         changed = deepcopy(good); changed["sources_sha256"]["unexpected-file"] = "0" * 64; cases.append(changed)
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "VALIDATION.json"

@@ -10,10 +10,14 @@ module amstrad_video_output (
     input CLK_VIDEO, ce_16, raw_crt, native_cadence, pixel_vblank, plus_mode,
     input plus_full_pixel, plus_full_vblank,
     input [1:0] mode, scale, ar, integer_scale,
-    input [2:0] mix,
+    // Display has one OSD field per machine family. mix is the classic
+    // field in color_mix encoding; plus_display is the Plus field's index
+    // (Color, Green, Amber, Cyan, White), which has no GA/ASIC palette pair.
+    input [2:0] mix, plus_display,
     input [3:0] r4, g4, b4,
     input hs, vs, hbl, vbl,
-    input pixel_rate_select, forced_scandoubler, field_in, vcrop_en, narrow_border,
+    input pixel_rate_select, forced_scandoubler, field_in, vcrop_en,
+    input [1:0] border_crop, // 0 Full, 1 Narrow, 2 None
     input [11:0] HDMI_WIDTH, HDMI_HEIGHT,
     input HDMI_FREEZE, progress_pix,
     inout [21:0] gamma_bus,
@@ -56,12 +60,16 @@ wire HSync, VSync, HBlank, VBlank;
 // V1 retains the existing downstream scanline/scandoubler/crop policy.
 wire       hq2x = (scale == 1) & ~(raw_crt | native_cadence);
 
+// The converter's Plus/classic selection also chooses which Display field
+// applies, so the colour path and the capture tap always agree on it.
+wire [2:0] display_mix = plus_mode ? ((plus_display == 3'd0) ? 3'd0 : plus_display + 3'd1) : mix;
+
 amstrad_video_color video_color (
     .CLK_VIDEO(CLK_VIDEO), .ce_16(ce_16),
     .hq2x(hq2x), .pixel_rate_select(pixel_rate_select & ~(raw_crt | native_cadence)),
     .pixel_vblank(pixel_vblank), .plus_full_pixel(plus_full_pixel),
     .plus_full_vblank(plus_full_vblank), .plus_mode(plus_mode),
-    .mode(mode), .mix(mix), .r4(r4), .g4(g4), .b4(b4),
+    .mode(mode), .mix(display_mix), .r4(r4), .g4(g4), .b4(b4),
     .hs(hs), .vs(vs), .hbl(hbl), .vbl(vbl), .ce_pix(ce_pix),
     .R_out(R), .G_out(G), .B_out(B),
     .HSync(HSync), .VSync(VSync), .HBlank(HBlank), .VBlank(VBlank)
@@ -86,18 +94,25 @@ always @(posedge CLK_VIDEO) begin
 end
 assign obs_field  = obs_field_r;
 assign obs_native_cadence = ~raw_crt & (native_cadence | ~(pixel_rate_select | (scale == 2'd1)));
-assign obs_applied_config = {plus_mode, mix, hq2x, pixel_rate_select, raw_crt, obs_native_cadence};
+assign obs_applied_config = {plus_mode, display_mix, hq2x, pixel_rate_select, raw_crt, obs_native_cadence};
 
-// The normal filtered raster is 768 dots by about 273 lines. Keep a
-// 672-by-216 window, with a margin around the nominal 640-by-200 picture.
-// Count native dots so the same window applies at every adaptive pixel rate.
-// The tap above retains the original blanking and geometry for capture.
+// The normal filtered raster is 768 dots by about 273 lines, counted in
+// native dots from horizontal blanking end and lines from vertical blanking
+// end so the same window applies at every adaptive pixel rate. The
+// firmware's 640-by-200 paper occupies dots 64..703 and lines 40..239
+// (MiSTer 1080p capture of BASIC BORDER 3 with the default CRTC programming,
+// local/captures/border-crop-20261204/border-narrow-basic-border3.png,
+// sha256 7ea16c29b915801d6781602c07219eac52151a352a39c64f9eafbdeb018ca4f6).
+// None keeps exactly that window; Narrow keeps a 672-by-216 window centred
+// on it, a 16-dot and 8-line margin. The tap above retains the original
+// blanking and geometry for capture.
 reg [9:0] border_dot = 0;
 reg [8:0] border_line = 0;
 reg old_hblank = 1'b1;
 reg old_vblank = 1'b1;
-reg narrow_frame = 1'b0;
-reg narrow_hblank = 1'b1;
+reg [1:0] border_frame = 2'd0;
+reg crop_hblank = 1'b1;
+wire crop_none = border_frame[1];
 always @(posedge CLK_VIDEO) begin
     if (ce_16) begin
         old_hblank <= hbl;
@@ -109,22 +124,28 @@ always @(posedge CLK_VIDEO) begin
         else if (hbl && !old_hblank && !(&border_line))
             border_line <= border_line + 1'd1;
 
-        if (vbl && !old_vblank) narrow_frame <= narrow_border;
+        if (vbl && !old_vblank) border_frame <= border_crop;
     end
 
     // Register the mask beside the colour sample. Adaptive and HQ2x CE
     // arrive one clock after the native dot counter has already advanced.
     if (ce_pix) begin
-        narrow_hblank <= (border_dot < (ce_16 ? 10'd48 : 10'd49)) ||
-                         (border_dot >= (ce_16 ? 10'd720 : 10'd721));
+        if (crop_none)
+            crop_hblank <= (border_dot < (ce_16 ? 10'd64 : 10'd65)) ||
+                           (border_dot >= (ce_16 ? 10'd704 : 10'd705));
+        else
+            crop_hblank <= (border_dot < (ce_16 ? 10'd48 : 10'd49)) ||
+                           (border_dot >= (ce_16 ? 10'd720 : 10'd721));
     end
 end
 
 // Raw CRT and CRT response need the full raster. Main passes zero HDMI
 // dimensions in Direct Video, which must also keep its original blanking.
-wire narrow_active = narrow_frame && !raw_crt && !native_cadence && (HDMI_HEIGHT != 0);
-wire mixer_hblank = HBlank | (narrow_active && narrow_hblank);
-wire mixer_vblank = VBlank | (narrow_active && (border_line < 9'd28 || border_line >= 9'd244));
+wire crop_active = (border_frame != 2'd0) && !raw_crt && !native_cadence && (HDMI_HEIGHT != 0);
+wire crop_vblank = crop_none ? (border_line < 9'd40 || border_line >= 9'd240)
+                             : (border_line < 9'd32 || border_line >= 9'd248);
+wire mixer_hblank = HBlank | (crop_active && crop_hblank);
+wire mixer_vblank = VBlank | (crop_active && crop_vblank);
 
 // Raw CRT forces the core's own post-processing off: native ce_16 (no
 // adaptive pixel rate, no HQ2x), no scandoubler, no scanline effect and no
@@ -163,7 +184,7 @@ video_mixer #(.LINE_LENGTH(800), .GAMMA(1)) video_mixer
 );
 
 always @(posedge CLK_VIDEO) begin
-	en270p <= (HDMI_WIDTH == 1920) && (HDMI_HEIGHT == 1080) && !forced_scandoubler && !scale && !narrow_active;
+	en270p <= (HDMI_WIDTH == 1920) && (HDMI_HEIGHT == 1080) && !forced_scandoubler && !scale && !crop_active;
 end
 
 wire vga_de;
@@ -176,8 +197,9 @@ video_freak video_freak
 
 	// 4:3 scaled by the horizontal and vertical fractions of the original
 	// capture window, preserving the pixel aspect ratio after cropping.
-	.ARX((!ar) ? (narrow_active ? 12'd637 : 12'd4) : (ar - 1'd1)),
-	.ARY((!ar) ? (narrow_active ? 12'd432 : 12'd3) : 12'd0),
+	// Narrow: 4/3 x 273/768 x 672/216 = 637/432. None: x 640/200 = 91/60.
+	.ARX((!ar) ? (!crop_active ? 12'd4 : crop_none ? 12'd91 : 12'd637) : (ar - 1'd1)),
+	.ARY((!ar) ? (!crop_active ? 12'd3 : crop_none ? 12'd60 : 12'd432) : 12'd0),
 	.CROP_SIZE((en270p & vcrop_en & ~raw_crt) ? 10'd270 : 10'd0),
 	.CROP_OFF(0),
 	.SCALE(integer_scale)

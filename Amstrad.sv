@@ -23,7 +23,7 @@ module emu
 );
 
 assign ADC_BUS  = 'Z;
-assign USER_OUT = '1;
+assign USER_OUT = llapi_selected ? llapi_user_out : 7'h7f;
 assign {UART_RTS, UART_TXD, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign DDRAM_RD = 0;   // the SSM event ring and the SNA save write only; see below
@@ -54,6 +54,9 @@ localparam ENABLE_CRT_RESPONSE = 0;
 `endif
 localparam CONF_STR = {
 	"Amstrad;;",
+	// LLAPI12 BEGIN banner
+	"-,LLAPI 1.2 - Default On;",
+	// LLAPI12 END banner
 	// status_menumask bits: rtl/plus/plus_menu_capability_mask.v. H<n> hides
 	// an entry while bit n is set, h<n> while it is clear; hidden entries take
 	// no row. Hardware options apply only at reset (hardware_apply_pending).
@@ -125,6 +128,38 @@ localparam CONF_STR = {
 	"P6O[37],SSM markers (dev),Off,On;",
 	"H6P6T[38],Save snapshot (dev);",
 
+	// LLAPI12 BEGIN menu
+	"P7,LLAPI Inputs;",
+	"P7-;",
+	"P7O[46:45],Port 1,GX4000 LLAPI 1/2,GX4000 LLAPI 2/1,Digital LLAPI raw,USB;",
+	"P7O[48:47],Port 2,GX4000 LLAPI 1/2,GX4000 LLAPI 2/1,Digital LLAPI raw,USB;",
+	"P7-;",
+	"P7-,GX4000: report buttons 1 and 2;",
+	"P7-,Digital raw: buttons 1 to 3;",
+	"P7-,Select the connected controller;",
+	"P7-,SNAC takes priority over LLAPI;",
+	"P8,Controller Guide;",
+	"P8-;",
+	"P8-,Sampled before OSD opened:;",
+	"HAHBHDP8-,Port 1: USB selected;",
+	"hAHBHDP8-,Port 1: SNAC owns USER_IO;",
+	"HAhBHDP8-,Port 1: No LLAPI report;",
+	"hAhBHDP8-,Port 1: GX4000 ID2;",
+	"HAHBhDP8-,Port 1: Mega Drive ID20/21;",
+	"hAHBhDP8-,Port 1: Master System ID22;",
+	"HAhBhDP8-,Port 1: Atari 7800 ID4;",
+	"hAhBhDP8-,Port 1: Other LLAPI;",
+	"H0HEHFP8-,Port 2: USB selected;",
+	"h0HEHFP8-,Port 2: SNAC owns USER_IO;",
+	"H0hEHFP8-,Port 2: No LLAPI report;",
+	"h0hEHFP8-,Port 2: GX4000 ID2;",
+	"H0HEhFP8-,Port 2: Mega Drive ID20/21;",
+	"h0HEhFP8-,Port 2: Master System ID22;",
+	"H0hEhFP8-,Port 2: Atari 7800 ID4;",
+	"h0hEhFP8-,Port 2: Other LLAPI;",
+	"P8-;",
+	"P8-,Detection does not select a profile;",
+	// LLAPI12 END menu
 	"-;",
 	"R0,Reset;",
 	"J,Fire 1,Fire 2,Fire 3;",
@@ -194,6 +229,23 @@ wire  [1:0] buttons;
 wire  [6:0] joy1_usb;
 wire  [6:0] joy2_usb;
 wire [63:0] status;
+// LLAPI12 BEGIN declarations
+wire [6:0] joy1_host, joy2_host;
+wire [6:0] llapi_user_out;
+wire [1:0] llapi_connected;
+wire [5:0] llapi_guide_state;
+wire [15:0] native_status_menumask;
+wire [1:0] llapi_profile_0 = status[46:45];
+wire [1:0] llapi_profile_1 = status[48:47];
+wire llapi_selected = !(|snac_player) &&
+                      (llapi_profile_0 != 2'd3 || llapi_profile_1 != 2'd3);
+// The pinned native producer leaves bits 0,10,11,13,14,15 at zero.
+// Guide P1 uses 10,11,13; P2 uses 0,14,15. Preserve native bit12 and1:9.
+// Source/menu guards and the real capability regression reject future overlap.
+assign status_menumask = native_status_menumask |
+                        {llapi_guide_state[5:4], llapi_guide_state[2], 1'b0,
+                         llapi_guide_state[1:0], 9'b0, llapi_guide_state[3]};
+// LLAPI12 END declarations
 
 wire        forced_scandoubler;
 wire [21:0] gamma_bus;
@@ -247,8 +299,8 @@ hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io
 	.ps2_key(ps2_key),
 	.ps2_mouse(ps2_mouse),
 
-	.joystick_0(joy1_usb),
-	.joystick_1(joy2_usb),
+	.joystick_0(joy1_host),
+	.joystick_1(joy2_host),
 
 	.buttons(buttons),
 	.status(status),
@@ -271,6 +323,18 @@ hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io
 	.info(save_info)
 );
 
+// LLAPI12 BEGIN bridge
+gx4000_llapi_bridge llapi_bridge (
+    .clk_50(CLK_50M), .clk_sys(clk_sys),
+    .reset(RESET | ~locked | reset_apply), .snac_active(|snac_player),
+    .osd_open(OSD_STATUS), .vblank(vbl),
+    .profile_0(llapi_profile_0), .profile_1(llapi_profile_1),
+    .user_in(USER_IN), .user_out(llapi_user_out),
+    .usb_joy_0(joy1_host), .usb_joy_1(joy2_host),
+    .joy_0(joy1_usb), .joy_1(joy2_usb),
+    .connected(llapi_connected), .guide_state(llapi_guide_state)
+);
+// LLAPI12 END bridge
 wire        tape_download = ioctl_download && (ioctl_index == 4);
 wire        dan_download = ioctl_download && (ioctl_index == 5);
 wire        dan_write_accepted;
@@ -1381,7 +1445,7 @@ plus_menu_capability_mask menu_capability_mask
 	.apply_pending(apply_pending),
 	.dandanator_attached(dan_eeprom_loaded),
 	.classic_requested(plus_model_requested == 2'd0),
-	.status_menumask(status_menumask)
+	.status_menumask(native_status_menumask)
 );
 
 //////////////////// Plus cartridge path (P0) ///////////////////////////

@@ -50,7 +50,13 @@ module b18_snapshot_top #(
     output [14:0] video_addr,
     output [11:0] video_rgb,
     output [4:0] video_pen,
-    output video_hs, video_vs, video_de
+    output video_hs, video_vs, video_de,
+    // Passive classic CRTC/GA observations for the CRTC2 mode-split test.
+    output [7:0] classic_hcc,
+    output ga_mode_sync,
+    output [1:0] ga_colour_mode,
+    // GA40010 FORCE_BLANK as sampled on cen_16, the first RGB blank stage.
+    output ga_blank_sample
 );
     // Production 64 MHz divider; neither phase is reset by a snapshot.
     reg [2:0] div = 3'd0;
@@ -73,7 +79,8 @@ module b18_snapshot_top #(
         .requested({crtc_type[1], crtc_type[0] ^ !crtc_type[1]}),
         .plus_mode(PLUS_MODE),
         .sna_download_request(sna_download), .sna_hold(sna_hold),
-        .crtc_type(active_crtc), .sna_unavailable(sna_unavailable),
+        .crtc_type(active_crtc), .applied_request(),
+        .sna_unavailable(sna_unavailable),
         .sna_download(sna_admitted)
     );
     always @(posedge clk) begin
@@ -445,6 +452,11 @@ sna_hw_header save_hw_header
                       !PLUS_MODE ? motherboard.GateArray.VSYNC_I : motherboard.plus_crtc_vs;
     assign video_de = observe_crtc4 ? motherboard.de_sel :
                       !PLUS_MODE ? motherboard.GateArray.DISPEN : motherboard.asic_vid.eff_de;
+
+    assign classic_hcc = active_crtc == 2'd2 ? motherboard.crtc2.hcc : motherboard.crtc.hcc;
+    assign ga_mode_sync = motherboard.GateArray.mode_sync_en;
+    assign ga_colour_mode = motherboard.GateArray.video_sync.colour_mode;
+    assign ga_blank_sample = motherboard.GateArray.video_sync.blank_stage1;
 
     wire [2047:0] save_header;
     assign saved_header = save_header;
