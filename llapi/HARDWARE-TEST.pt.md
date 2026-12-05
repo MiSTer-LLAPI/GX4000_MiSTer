@@ -25,8 +25,11 @@ disponível. Os testes sintéticos não substituem este ensaio.
    menu original e confirmar prioridade exclusiva, mantendo os valores
    manuais LLAPI guardados. Ao regressar a LLAPI exigir relatório novo.
 6. Aplicar reset, carregar outro CPR e alternar CPC/Plus/GX4000. Verificar
-   persistência dos perfis e avisos nativos de snapshots. Uma falha de jogo
-   deve ser comparada com a mesma base upstream sem LLAPI: a compatibilidade
+   persistência dos perfis e avisos nativos de snapshots. Alternar **Display**
+   entre todas as opções Plus sem alterar os perfis, e alterar os perfis sem
+   alterar Display. Com Plus model pedido como Off, confirmar a visibilidade
+   imediata de Model/CRTC/Firmware language antes de aplicar reset. Uma falha
+   de jogo deve ser comparada com a mesma base upstream sem LLAPI: a compatibilidade
    incompleta do fork continua declarada.
 
 Guardar resultados por porta e por modo, incluindo falhas. Até à revisão dos

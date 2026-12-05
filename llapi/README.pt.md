@@ -2,8 +2,8 @@
 
 Esta integração acrescenta duas portas LLAPI ao fork experimental
 [renaudguerin/Amstrad_MiSTer](https://github.com/renaudguerin/Amstrad_MiSTer),
-base `065d7ec13320e4a2ef0f8f8147179a0d6fa5600f`. O repositório de destino é
-`MiSTer-LLAPI/GX4000_MiSTer`, ramo `feature/llapi12-default-on`.
+base `665977e7cb7304fe68ea62bdd758af6640b48573`. O repositório de destino é
+`MiSTer-LLAPI/GX4000_MiSTer`, ramo `feature/llapi12-upstream-20261205`.
 
 O fork mantém compatibilidade incompleta de CPC/Plus/GX4000. Este trabalho
 acrescenta entradas LLAPI; não resolve nem valida as limitações de emulação
@@ -25,12 +25,14 @@ Em **LLAPI Inputs**, cada porta oferece quatro escolhas manuais:
 |---|---|---|
 | 0 | GX4000 LLAPI 1/2 | Exige ID 2; bit 0 → Fire 1, bit 1 → Fire 2; Fire 3 desligado |
 | 1 | GX4000 LLAPI 2/1 | Exige ID 2; bit 1 → Fire 1, bit 0 → Fire 2; Fire 3 desligado |
-| 2 | Digital LLAPI raw | Qualquer identidade válida; bits 0/1/2 → Fire 1/2/3 |
+| 2 | Digital LLAPI raw | Identidade aceite pelo transporte; bits 0/1/2 → Fire 1/2/3 |
 | 3 | USB | Liberta essa porta LLAPI e conserva o caminho USB |
 
 Os perfis usam o HAT normalizado para as quatro direções. Não convertem eixos
 analógicos em direções. O perfil digital raw não promete o mapa nativo de
 outros modelos de comando.
+O transporte rejeita os IDs `0x00`, `0xF1`, `0xFE` e `0xFF`. Em particular,
+este perfil raw não suporta Atari 2600 (ID 0 no DeviceBuddy).
 
 O **ID GX4000 = 2** está documentado na
 [API Bliss-Box](https://docs.google.com/document/d/12XpxrmKYx_jgfEPyw-O2zex1kTQZZ-NSBdLO2RQPRzM/edit)
@@ -71,10 +73,14 @@ Este port não inclui novos ROMs nem substitui o core Amstrad oficial.
 ## Entradas preservadas
 
 O teclado, ratos, troca de jogadores, três botões USB, modelos CPC/Plus,
-carregamento CPR, snapshots e avisos de gravação continuam nas rotas nativas.
-Os campos manuais usam `status[57:56]` e `status[59:58]`; o publicador de
+carregamento CPR/CRO, ROM sets CRO, snapshots e avisos de gravação continuam
+nas rotas nativas.
+Os campos manuais usam `status[46:45]` e `status[48:47]`; o publicador de
 configuração do fork preserva ambos durante as suas alterações de modelo e
-som da cassete. O menu **SNAC** existente mantém os valores Off/Player 1/Player 2.
+som da cassete, sem interferir com **Plus Display** (`status[58:56]`).
+As páginas LLAPI 7/8 e as máscaras do Guide são distintas dos controlos
+nativos, incluindo a visibilidade do modelo pedido antes do reset (bit 12).
+O menu **SNAC** existente mantém os valores Off/Player 1/Player 2.
 Uma escolha SNAC diferente de Off tem prioridade e liberta os sinais LLAPI.
 
 Sem um relatório válido compatível, ficam disponíveis as entradas USB. Um
@@ -94,9 +100,9 @@ guards de preservação estão limitados ao mailbox; os SDC nativos não mudam.
 
 Os testes do fork são obrigatórios por `AGENTS.md`. O índice inclui a suite
 LLAPI e o workflow executa a seleção nativa com o Verilator 5.052 fixado pelo
-fork, antes de iniciar Quartus. Na preparação local, os testes nativos
-selecionados ficaram bloqueados pela ausência do Verilator; não foram
-declarados aprovados. A receita recusa compilar sem os dois recibos aceites,
+fork, antes de iniciar Quartus. A seleção inclui seis benches nativos,
+entre eles o novo carregador de ROM clássico, além da suite LLAPI.
+A receita recusa compilar sem os dois recibos aceites,
 nativo e funcional, ligados aos ficheiros atuais.
 
 Quartus, uso de recursos, timing, CDC físico completo e hardware têm de ser

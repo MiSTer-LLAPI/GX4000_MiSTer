@@ -1,14 +1,18 @@
 # GX4000 fork: reviewed build contract
 
 Source: `renaudguerin/Amstrad_MiSTer` master at
-`065d7ec13320e4a2ef0f8f8147179a0d6fa5600f`, retaining its native project
+`665977e7cb7304fe68ea62bdd758af6640b48573`, retaining its native project
 revision **Amstrad** and all CPC/Plus/GX4000 emulation. There is no prior
-GX4000 LLAPI parent. The distributable uses the dedicated **GX4000_LLAPI12**
+GX4000 LLAPI parent. This refresh merges all 40 commits after the previous
+fork base `065d7ec13320e4a2ef0f8f8147179a0d6fa5600f`. It retains the
+previous candidate `1c7d8ec49873ad02b9bd1f782fcb75c3a1d05c2e` in its merged history.
+The distributable uses the dedicated **GX4000_LLAPI12**
 prefix and the Enhanced experimental destination.
 
 The single `validate-and-compile` job in `gx4000-llapi12.yml` runs on
-`feature/llapi12-default-on` pushes. Do not add a second dispatch when that
-push run exists. The inherited `build.yml` ignores this one branch for push
+`feature/llapi12-upstream-20261205` and `feature/llapi12-default-on` pushes.
+Do not add a second dispatch when that push run exists. The inherited
+`build.yml` ignores both branches for push
 events; its other behavior and the public-tree workflow are preserved.
 
 1. Run the evidence rejection unit tests.
@@ -18,7 +22,7 @@ events; its other behavior and the public-tree workflow are preserved.
    `ea338be98e1e838d3518809ce8899f85a009963c` using the unchanged installer.
 4. Run `run_native.py`: require the simulator pin, run
    `sim/select_tests.py --check`, then `--base <fork SHA> --run`. This includes
-   the five native fast benches selected by the Amstrad top and the complete
+   the six native fast benches selected by the Amstrad top and the complete
    LLAPI suite. Slow full-machine benches remain explicitly outside this gate.
 5. Bind both `NATIVE-VALIDATION.json` and `VALIDATION.json` to the current
    input hashes. Missing, stale, failed or incomplete receipts reject the build.
@@ -30,11 +34,26 @@ events; its other behavior and the public-tree workflow are preserved.
 8. Preserve the original flow reports/settings before a separate
    `quartus_sta Amstrad -c Amstrad --multicorner=on --do_report_timing` run.
 
+The LLAPI profile fields now use `status[46:45]` and `status[48:47]`;
+upstream owns `status[58:56]` for Plus Display. LLAPI pages 7/8 are separate
+from all six native pages. The eight-state Guide for each port uses native
+constant-zero mask bits `(10,11,13)` and `(0,14,15)`; native mask bit 12 and
+bits 1–9 are preserved. Bits 10/11 were reserved for ROMs but have no native
+consumer at this pin. The source/menu guards and real native capability
+simulation must reject any future upstream use before those bits are reused.
+The full native top is byte-identical after removing the four marked LLAPI
+blocks and reversing the four documented input/mask substitutions.
+
 The QSF has one explicit compiler declaration change: `LAST_QUARTUS_VERSION`
 from `17.0.2 Standard Edition` to `17.0.2 Lite Edition`, matching the fork's
 documented compiler. A compiler rewrite of any tracked file remains fatal.
 The native `Amstrad.sdc`, `sys/sys_top.sdc` and timing report hook are unchanged.
 Their existing timing exceptions and diagnostics remain visible in evidence.
+The upstream public-path policy omitted its new native fixture header
+`sim/plus/cartridge_test_image.h`; this integration permits that exact path.
+The source guard restores the upstream policy byte for byte after removing
+that explicit addition and the existing LLAPI additions, and rejects an
+arbitrary extra simulation header.
 
 Acceptance requires successful native and functional gates, exact compiler,
 two real synthesized LLAPI engines and all integration files used in netlist,
