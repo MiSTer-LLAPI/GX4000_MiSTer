@@ -18,8 +18,9 @@ The inherited workflow still runs its complete pull-request gates. Its
 simulation job explicitly installs Icarus and Tcl before the selected benches
 and lint, because that selection can include the LLAPI bench. The exact
 workflow guard permits only this prerequisite step, the historical-engine
-fetch below and the two push branch exclusions. It rejects missing tools,
-moving prerequisites after their tests or removing any native test/lint gate.
+fetch and measured production-T80 budget below, and the two push branch
+exclusions. It rejects missing tools, moving prerequisites after their tests
+or removing any native test/lint gate.
 Both workflow files and the public-path policy are included in the validation
 receipt's source hashes.
 
@@ -34,6 +35,21 @@ frozen engine transformations, four required B8 failure signatures and all
 production-T80 benches remain unchanged. The fetch updates no checkout or
 tracked source. Exact workflow guards reject a mutable ref, changed remote,
 changed or omitted blob check, ignored fetch failure or missing negative gate.
+
+The production-T80 job has a 45-minute runner budget. In
+[run 47499110746, job 145609012726](https://github.com/MiSTer-LLAPI/GX4000_MiSTer/actions/runs/47499110746/job/145609012726),
+the complete target list reached its last test, `ascal_field_test: PASS`, at
+`2026-12-05T08:57:07.7627803Z`; `make` left at `08:57:07.7707576Z`, and the
+runner cancelled the step at `08:57:07.7824839Z`. GitHub annotated the job as
+exceeding its 30-minute maximum. The current-engine tests passed 14/14 and
+the frozen-engine discriminator recognized all four required B8 failures;
+the remaining targets completed through the final scaler test. Native
+simulation and synthesis passed in that run, but its cancelled production
+job correctly failed the required gate. The additional 15 minutes provide
+headroom over the measured run; every target, assertion, toolchain pin and
+gate remains unchanged. The exact workflow guard rejects a different budget,
+applying it to another job or accepting a cancelled test job. A fresh complete
+pull-request run must pass all required checks before integration.
 
 1. Run the evidence rejection unit tests.
 2. Query the selected fork's live master, rejecting unavailable or changed
