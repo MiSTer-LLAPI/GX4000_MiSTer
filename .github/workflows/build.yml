@@ -2,6 +2,8 @@ name: Build core
 
 on:
   push:
+    # These reviewed LLAPI branches have their own pinned compiler/evidence workflow.
+    branches-ignore: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
@@ -189,6 +191,11 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/amstrad-tests"
           "$RUNNER_TEMP/amstrad-tests/bin/python" -m pip install --disable-pip-version-check Pillow
           echo "$RUNNER_TEMP/amstrad-tests/bin" >> "$GITHUB_PATH"
+
+      - name: Install LLAPI verification tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y iverilog tcl
 
       - name: Run selected behavioral tests and lint
         env:

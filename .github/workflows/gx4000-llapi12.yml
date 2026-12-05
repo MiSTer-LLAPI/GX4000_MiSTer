@@ -1,0 +1,75 @@
+name: GX4000 fork and LLAPI 1.2 default-on experimental build
+on:
+  push:
+    branches: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gx4000-llapi12-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate-and-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 225
+    env:
+      BUILD_IMAGE: raetro/quartus@sha256:55442b161163dc7723e3d4917ce046fcb682478365fe9320756c9a4ae7d7d4ce
+      VERILATOR_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify build evidence rejection gates
+        run: python3 -B -m unittest discover -s llapi/build_helpers -p 'test_*.py' -v
+      - name: Require the latest selected experimental fork
+        id: upstream
+        run: >-
+          python3 -B llapi/build_helpers/latest_upstream.py
+          --manifest llapi/UPSTREAM.json
+          --output llapi-reports/upstream/UPSTREAM-LATEST.json
+      - name: Install native and LLAPI verification tools
+        run: |
+          export VERILATOR_INSTALL_PREFIX="$RUNNER_TEMP/gx4000-verilator"
+          echo "VERILATOR_INSTALL_PREFIX=$VERILATOR_INSTALL_PREFIX" >> "$GITHUB_ENV"
+          sudo apt-get update -qq
+          sudo apt-get install -y iverilog tcl autoconf bison flex help2man libfl-dev zlib1g-dev
+          bash scripts/ci/install-verilator.sh
+          echo "$VERILATOR_INSTALL_PREFIX/bin" >> "$GITHUB_PATH"
+      - name: Verify fork-required native benches and LLAPI serial inputs
+        id: native
+        run: >-
+          python3 -B llapi/tests/run_native.py
+          --output llapi-reports/native
+          --functional-output llapi-reports/functional
+      - name: Compile native Amstrad project as the GX4000 experimental candidate
+        id: compile
+        run: >-
+          python3 -B llapi/build_candidate.py --revision Amstrad
+          --functional-receipt llapi-reports/functional/VALIDATION.json
+          --native-receipt llapi-reports/native/NATIVE-VALIDATION.json
+          --output llapi-reports/build
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.upstream.outcome != 'skipped'
+        with:
+          name: GX4000-LLAPI12-latest-fork-evidence
+          path: llapi-reports/upstream/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.native.outcome != 'skipped'
+        with:
+          name: GX4000-LLAPI12-native-regression-evidence
+          path: llapi-reports/native/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.native.outcome != 'skipped'
+        with:
+          name: GX4000-LLAPI12-functional-evidence
+          path: llapi-reports/functional/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && steps.compile.outcome != 'skipped'
+        with:
+          name: GX4000-LLAPI12-original-reports-and-experimental-rbf
+          path: llapi-reports/build/
+          if-no-files-found: error
