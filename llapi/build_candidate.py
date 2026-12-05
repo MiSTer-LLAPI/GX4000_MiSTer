@@ -97,6 +97,19 @@ def collect_reports(revision, output, started_ns, sta_only=False):
     return inventory
 
 
+def check_reviewed_qsf(source, upstream):
+    edits = (
+        (b'LAST_QUARTUS_VERSION "17.0.2 Standard Edition"', b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"'),
+        (b'set_global_assignment -name SEED 1\r\n', b'set_global_assignment -name SEED 2\r\n'),
+    )
+    for before, after in edits:
+        if upstream.count(before) != 1:
+            raise RuntimeError("The pinned upstream QSF declaration or seed changed")
+        upstream = upstream.replace(before, after, 1)
+    if source != upstream:
+        raise RuntimeError("GX4000 QSF differs beyond the exact Lite declaration and single SEED 1-to-2 retry")
+
+
 def preflight(revision):
     if revision != "Amstrad" or not all((ROOT / (revision + suffix)).is_file() for suffix in (".qsf", ".qpf")):
         raise RuntimeError("This wrapper builds the Amstrad project revision only")
@@ -120,13 +133,10 @@ def preflight(revision):
                 "llapi/rtl/gx4000_llapi_bridge.sv", "llapi/constraints.sdc")
     if not all(name in active for name in required) or re.search(r"SYSTEMVERILOG_FILE\s+rtl/llapi\.sv", active):
         raise RuntimeError("Amstrad sources do not select the reviewed LLAPI transport and constraints")
-    # The edition declaration is an explicit source edit, never an exception
-    # that tolerates an arbitrary compiler rewrite during the build.
+    # The edition declaration and single placement retry are explicit source
+    # edits, never permission for any compiler rewrite during the build.
     upstream_qsf = subprocess.check_output(["git", "show", UPSTREAM_SHA + ":Amstrad.qsf"], cwd=ROOT)
-    original_edition = b'LAST_QUARTUS_VERSION "17.0.2 Standard Edition"'
-    build_edition = b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"'
-    if upstream_qsf.count(original_edition) != 1 or (ROOT / "Amstrad.qsf").read_bytes() != upstream_qsf.replace(original_edition, build_edition, 1):
-        raise RuntimeError("GX4000 QSF differs from upstream beyond the explicit Standard-to-Lite declaration")
+    check_reviewed_qsf((ROOT / "Amstrad.qsf").read_bytes(), upstream_qsf)
     qsf = (ROOT / "Amstrad.qsf").read_text()
     for setting, value in (("MIN_CORE_JUNCTION_TEMP", "-40"), ("MAX_CORE_JUNCTION_TEMP", "100")):
         if not re.search(r"^\s*set_global_assignment\s+-name\s+" + setting + r'\s+"?' + value + r'"?\s*$', qsf, re.M):
@@ -162,7 +172,9 @@ def build_candidate(revision, output, functional_receipt=None, native_receipt=No
         "driver_sha256": DRIVER_SHA256, "adapter_sha256": ADAPTER_SHA256,
         "driver_verified": False, "latest_upstream_passed": False, "functional_passed": False,
         "reviewed_source_candidate": "new GX4000 port on selected experimental fork",
-        "reviewed_qsf_change": "Only LAST_QUARTUS_VERSION: 17.0.2 Standard Edition to 17.0.2 Lite Edition; all other native bytes preserved",
+        "reviewed_qsf_change": "Only LAST_QUARTUS_VERSION Standard-to-Lite and one explicit SEED 1-to-2 retry; all other QSF bytes preserved",
+        "placement_seed": 2, "placement_retry_from_seed": 1,
+        "placement_retry_diagnostic_run_id": "47503337170",
         "build_image": BUILD_IMAGE, "expected_build_image": BUILD_IMAGE,
         "reported_build_image": os.environ.get("BUILD_IMAGE"),
         "compiler_version_passed": False,

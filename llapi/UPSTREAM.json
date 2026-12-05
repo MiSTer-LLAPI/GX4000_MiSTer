@@ -64,5 +64,17 @@
   "llapi_menu_pages": [
     7,
     8
-  ]
+  ],
+  "placement_seed": 2,
+  "placement_retry": {
+    "from_seed": 1,
+    "kind": "single explicit placement retry; no seed sweep",
+    "diagnostic_native_pr_run_id": "47503337170",
+    "diagnostic_source_head": "aed8b0d8f93e18de1e6d0f01b89a860c9b132217",
+    "diagnostic_compiled_merge_commit": "63182948a3835514c8a7c45aa5863091699f347d",
+    "diagnostic_setup_slack_ns": -0.097,
+    "diagnostic_timing_accepted": false,
+    "rtl_clocks_and_sdc_unchanged": true,
+    "generated_build_id": "normal date and exact compiled commit; no override"
+  }
 }
