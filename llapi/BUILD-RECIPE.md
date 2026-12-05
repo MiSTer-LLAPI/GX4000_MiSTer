@@ -17,10 +17,23 @@ events; its other behavior and the public-tree workflow are preserved.
 The inherited workflow still runs its complete pull-request gates. Its
 simulation job explicitly installs Icarus and Tcl before the selected benches
 and lint, because that selection can include the LLAPI bench. The exact
-workflow guard permits only this prerequisite step and the two push branch
-exclusions; it rejects a missing tool, moving the step to another job or
-removing a native test/lint gate. Both workflow files and the public-path
-policy are included in the validation receipt's source hashes.
+workflow guard permits only this prerequisite step, the historical-engine
+fetch below and the two push branch exclusions. It rejects missing tools,
+moving prerequisites after their tests or removing any native test/lint gate.
+Both workflow files and the public-path policy are included in the validation
+receipt's source hashes.
+
+The production-T80 job explicitly fetches the immutable upstream commit
+`d46609d066aafb6b182fd6fa504a91719500cd91` from
+`https://github.com/renaudguerin/Amstrad_MiSTer.git` before running its tests.
+That historical negative control is not reachable from this fork's current
+branches, so a full checkout alone does not provide it. The job checks the
+original Git blobs `169d958bedeaaf08496f92f538aae1ee878de0da` (type 0) and
+`f00866b16572f0bd468229a85a3017a8a1aa20c8` (type 1). The upstream Makefile,
+frozen engine transformations, four required B8 failure signatures and all
+production-T80 benches remain unchanged. The fetch updates no checkout or
+tracked source. Exact workflow guards reject a mutable ref, changed remote,
+changed or omitted blob check, ignored fetch failure or missing negative gate.
 
 1. Run the evidence rejection unit tests.
 2. Query the selected fork's live master, rejecting unavailable or changed
