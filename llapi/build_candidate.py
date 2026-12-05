@@ -16,7 +16,10 @@ from build_helpers.evidence import (
     constraints_evidence, fresh_file, sha256, synthesis_evidence, timing_evidence,
 )
 from build_helpers.functional import functional_evidence
-from build_helpers.native import native_evidence
+from build_helpers.native import (
+    LOGIC_TIMING_CANDIDATE, native_evidence, reviewed_ascal_source,
+    reviewed_color_source, reviewed_logic_manifest,
+)
 from build_helpers.latest_upstream import (
     LEGACY_SHA, UPSTREAM_REPOSITORY, UPSTREAM_SHA, latest_upstream_evidence,
 )
@@ -149,6 +152,12 @@ def preflight(revision):
     for native_path in ("Amstrad.sdc", "scripts/ci/sta-worst-paths.tcl"):
         if (ROOT / native_path).read_bytes() != subprocess.check_output(["git", "show", UPSTREAM_SHA + ":" + native_path], cwd=ROOT):
             raise RuntimeError("A native timing source changed: " + native_path)
+    reviewed_logic_manifest(json.loads((ROOT / "llapi/UPSTREAM.json").read_text()))
+    for native_path, transform in (("rtl/amstrad_video_color.sv", reviewed_color_source),
+                                   ("sys/ascal.vhd", reviewed_ascal_source)):
+        upstream = subprocess.check_output(["git", "show", UPSTREAM_SHA + ":" + native_path], cwd=ROOT)
+        if (ROOT / native_path).read_bytes() != transform(upstream):
+            raise RuntimeError("A native video source differs beyond the reviewed equivalent substitution: " + native_path)
     for directory in ("output_files", "db", "incremental_db"):
         path = ROOT / directory
         if path.exists() and any(path.iterdir()):
@@ -174,6 +183,7 @@ def build_candidate(revision, output, functional_receipt=None, native_receipt=No
         "reviewed_source_candidate": "new GX4000 port on selected experimental fork",
         "reviewed_qsf_change": "Only LAST_QUARTUS_VERSION Standard-to-Lite and one explicit SEED 1-to-2 retry; all other QSF bytes preserved",
         "placement_seed": 2, "placement_retry_from_seed": 1,
+        "logic_timing_candidate": LOGIC_TIMING_CANDIDATE,
         "placement_retry_diagnostic_run_id": "47503337170",
         "build_image": BUILD_IMAGE, "expected_build_image": BUILD_IMAGE,
         "reported_build_image": os.environ.get("BUILD_IMAGE"),
