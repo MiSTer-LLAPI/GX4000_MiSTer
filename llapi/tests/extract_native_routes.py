@@ -6,7 +6,7 @@ import re
 import runpy
 import subprocess
 
-UPSTREAM = "065d7ec13320e4a2ef0f8f8147179a0d6fa5600f"
+UPSTREAM = "665977e7cb7304fe68ea62bdd758af6640b48573"
 CANONICAL = {
     "llapi/rtl/llapi_protocol.sv": "e25b23648bab350b452ddf95bc0c02bc0d53407a7751d3ca95de125f6c5de88a",
     "llapi/rtl/llapi_controller_port.sv": "c049811ae75104598d4872e109aef84447cbd41024aec600795968194fb48e75",
@@ -47,7 +47,7 @@ def extract(root, destination):
     assert (root / "Amstrad.qsf").read_bytes() == qsf.replace(before, b'LAST_QUARTUS_VERSION "17.0.2 Lite Edition"')
     workflow = original(root, ".github/workflows/build.yml").decode()
     assert (root / ".github/workflows/build.yml").read_text() == workflow.replace(
-        "  push:\n    paths-ignore:", "  push:\n    # This reviewed LLAPI branch has its own pinned compiler/evidence workflow.\n    branches-ignore: [feature/llapi12-default-on]\n    paths-ignore:")
+        "  push:\n    paths-ignore:", "  push:\n    # These reviewed LLAPI branches have their own pinned compiler/evidence workflow.\n    branches-ignore: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]\n    paths-ignore:")
     assert (root / "sim/TESTS.md").read_bytes().startswith(original(root, "sim/TESTS.md"))
     # The new port is an intentional public addition. Apart from its explicit
     # file list and workflow, preserve the upstream publication policy exactly.
@@ -58,14 +58,16 @@ def extract(root, destination):
     assert count == 1
     workflow_line = '    ".github/workflows/gx4000-llapi12.yml",\n'
     assert restored_policy.count(workflow_line) == 1
-    restored_policy = restored_policy.replace(workflow_line, "").replace(" | PUBLIC_LLAPI:", ":")
+    restored_policy = restored_policy.replace(workflow_line, "").replace(" | PUBLIC_LLAPI | PUBLIC_SIM_HEADERS:", ":")
     assert restored_policy.encode() == original(root, "scripts/ci/check-public-tree.py")
     policy = runpy.run_path(str(policy_path))
     public_paths = set(subprocess.check_output(["git", "ls-files", "llapi"], cwd=root).decode().splitlines())
     assert policy["PUBLIC_LLAPI"] == public_paths
+    assert policy["PUBLIC_SIM_HEADERS"] == {"sim/plus/cartridge_test_image.h"}
+    assert policy["allowed"]("sim/plus/cartridge_test_image.h")
     assert all(policy["allowed"](name) for name in public_paths)
     for private in ("llapi/PRIVATE.md", "llapi/reports/BUILD.json", "llapi/tests/unreviewed.py",
-                    "llapi/extra.rbf", "local/dev/AGENTS.md"):
+                    "llapi/extra.rbf", "local/dev/AGENTS.md", "sim/plus/unreviewed.h"):
         assert not policy["allowed"](private), private
     # Compare Git blob objects locally, without downloading historical RBFs.
     rows = subprocess.check_output(["git", "ls-tree", "-r", "--format=%(objectname)\t%(path)", UPSTREAM], cwd=root).decode().splitlines()
@@ -86,9 +88,11 @@ def extract(root, destination):
     native_without_comments = re.sub(r"//[^\n]*|/\*.*?\*/", "", restored, flags=re.S)
     for selection in re.findall(r"\bstatus\[([^]]+)\]", native_without_comments):
         bits = [int(x) for x in selection.split(":")]
-        assert not set(range(min(bits), max(bits)+1)) & set(range(56, 60)), selection
+        assert not set(range(min(bits), max(bits)+1)) & set(range(45, 49)), selection
     assert "status[63:35]" in (root / "rtl/plus/plus_load_model.v").read_text()
-    assert "{9'b0, sna_unavailable," in (root / "rtl/plus/plus_menu_capability_mask.v").read_text()
+    native_mask = (root / "rtl/plus/plus_menu_capability_mask.v").read_text()
+    assert re.search(r"assign status_menumask = \{3'b0,\s*classic_requested,\s*2'b0,", native_mask)
+    assert re.search(r"en270p,\s*1'b0\};", native_mask)
     assert source.count("assign USER_OUT") == 1
     assert "LLAPI 1.2 - Default On" in source
     assert ".reset(RESET | ~locked | reset_apply)" in source and ".clk_50(CLK_50M)" in source

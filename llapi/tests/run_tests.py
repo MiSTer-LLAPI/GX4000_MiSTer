@@ -72,7 +72,8 @@ def main():
         if top in ("tb_llapi12_port", "tb_gx4000_serial_bridge"):
             sources.append("llapi/tests/llapi_test_peer.sv")
         if top == "tb_gx4000_native":
-            sources += [str(generated), "rtl/joydb.sv", "rtl/plus/plus_load_model.v"]
+            sources += [str(generated), "rtl/joydb.sv", "rtl/plus/plus_load_model.v",
+                        "rtl/plus/plus_menu_capability_mask.v"]
         try:
             command(name + "_compile", [compiler, "-g2012", "-s", top, *options, "-o", str(executable), *sources], 60)
             log = command(name, [str(vvp), str(executable)])
