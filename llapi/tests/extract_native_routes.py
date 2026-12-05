@@ -37,7 +37,8 @@ def check_native_workflow(source, upstream):
     # Keep every native gate and job intact. The only adaptations are the
     # reviewed branch exclusions and real prerequisites for the LLAPI bench
     # selected by the native simulation job, plus the immutable historical
-    # engines already required by the unchanged production-T80 discriminator.
+    # engines already required by the unchanged production-T80 discriminator
+    # and its measured 45-minute runner budget. No other job budget changes.
     push = "  push:\n    paths-ignore:"
     replacement = "  push:\n    # These reviewed LLAPI branches have their own pinned compiler/evidence workflow.\n    branches-ignore: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]\n    paths-ignore:"
     tests = "      - name: Run selected behavioral tests and lint\n"
@@ -46,11 +47,18 @@ def check_native_workflow(source, upstream):
           persist-credentials: false
 
 """
+    production_budget = """    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GHDL_VERSION: 6.0.0
+"""
     assert upstream.count(push) == 1 and upstream.count(tests) == 1 and upstream.count(historical_checkout) == 1
+    assert upstream.count(production_budget) == 1
     expected = upstream.replace(push, replacement, 1).replace(
         tests, NATIVE_LLAPI_TOOLS_STEP + tests, 1).replace(
-        historical_checkout, historical_checkout + NATIVE_HISTORICAL_ENGINES_STEP, 1)
-    assert source == expected, "Native workflow differs beyond exact branch exclusions, simulation tools and pinned historical engines"
+        historical_checkout, historical_checkout + NATIVE_HISTORICAL_ENGINES_STEP, 1).replace(
+        production_budget, production_budget.replace("timeout-minutes: 30", "timeout-minutes: 45"), 1)
+    assert source == expected, "Native workflow differs beyond exact branch exclusions, simulation tools, pinned historical engines and production test budget"
 
 
 def original(root, name):
