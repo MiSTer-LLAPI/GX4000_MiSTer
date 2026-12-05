@@ -23,7 +23,7 @@ module emu
 );
 
 assign ADC_BUS  = 'Z;
-assign USER_OUT = llapi_selected ? llapi_user_out : 7'h7f;
+assign USER_OUT = '1;
 assign {UART_RTS, UART_TXD, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign DDRAM_RD = 0;   // the SSM event ring and the SNA save write only; see below
@@ -54,106 +54,79 @@ localparam ENABLE_CRT_RESPONSE = 0;
 `endif
 localparam CONF_STR = {
 	"Amstrad;;",
-	// LLAPI12 BEGIN banner
-	"-,LLAPI 1.2 - Default On;",
-	// LLAPI12 END banner
-	"d4S0,DSK,Mount A:;",
-	"d4S1,DSK,Mount B:;",
-	"d5F4,CDT,Load tape;",
-	"F8,CPR,Load Plus cartridge;",
-	"d5OK,Tape sound,Disabled,Enabled;",
-	"-;",
-	"FC0,ROM,Load Main ROM;",
-	"FC3,E??,Load expansion;",
-	"-;",
-	"F5,ROM,Load Dandanator ROM;",
+	// status_menumask bits: rtl/plus/plus_menu_capability_mask.v. H<n> hides
+	// an entry while bit n is set, h<n> while it is clear; hidden entries take
+	// no row. Hardware options apply only at reset (hardware_apply_pending).
+	"h4S0,DSK,Mount A:;",
+	"h4S1,DSK,Mount B:;",
+	"h5F4,CDT,Load tape;",
+	"h5OK,Tape sound,Disabled,Enabled;",
+	"F8,CPRCRO,Load Plus cartridge;",
 	"H6F6,SNA,Load snapshot;",
-	"H6T[38],Save snapshot;",
-	"F7,E??,Load CPC464 ROM;",
 	"-;",
-	"O[62:61],SNAC,Off,Player 1,Player 2;",
-	"-;",
-	"OI,Joysticks swap,No,Yes;",
-	"-;",
-	
-	"P1,Audio & Video;",
-	"P1-;",
-	"P1OPQ,Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
-	"P1O9A,Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%;",
-	"P1-;",
-	"P1O[50],Border,Full,Narrow;",
-	"d1P1OR,Vertical Crop,No,Yes;",
-	"P1OST,Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
-	"P1OU,Pixel Clock,16MHz,Adaptive;",
-	"P1-;",
-	"d3P1O[3:2],CRTC,Type 1,Type 0,Type 2 (experimental),Type 4 (experimental);",
-`ifdef V1_CRT_RESPONSE_PRIVATE
-	"P1O[36:35],Video output,Full,Raw pixels,Raw CRT,CRT response;",
-`else
-	"P1O[36:35],Sync filter,Full,Raw pixels,Raw CRT;",
-`endif
-	"P1OBD,Display,Color(GA),Color(ASIC),Green,Amber,Cyan,White;",
-	"P1-;",
-	"P1O78,Stereo mix,none,25%,50%,100%;",
-	"P1OO,Playcity,Disabled,Enabled;",
+	"P1,Hardware;",
+	"P2,Expansions;",
+	"P3,Audio & Video;",
+	"P4,Input;",
+	"P5,ROMs;",
+	"P6,Developer;",
 
-	"P2,Hardware;",
+	"P1-;",
+	"P1O[34:33],Plus model,Off,GX4000,6128+,464+;",
+	"hCP1O[5:4],Model,CPC 6128,CPC 664,CPC 464;",
+	"hCP1O[40:39],Firmware language,English,French,Spanish,Danish;",
+	"hCP1O[3:2],CRTC,Type 1,Type 0,Type 2 (experimental),Type 4 (experimental);",
+	"P1oAC,Distributor,Amstrad,Orion,Schneider,Awa,Solavox,Saisho,Triumph,Isp;",
+	"h7P1R0,Reset & apply changes;",
+	"h8P1R0,Reset;",
+	"P1-;",
+	"h4P1OGH,FDC,Original,Fast,Disabled;",
+	"P1O6,CPU timings,Original,Fast;",
+
 	"P2-;",
+	"P2OO,Playcity,Disabled,Enabled;",
+	"P2OEF,Multiface 2,Disabled,Enabled,Hidden;",
 	"P2OJ,Mouse,Enabled,Disabled;",
 	"P2OL,AMX Mouse,Disabled,Joystick 1;",
-	"P2OM,Right Shift,Backslash,Shift;",
-	"P2ON,Keypad,Numbers,Symbols;",
 	"P2-;",
-	"P2OEF,Multiface 2,Enabled,Hidden,Disabled;",
-	"P2O6,CPU timings,Original,Fast;",
-	"d4P2OGH,FDC,Original,Fast,Disabled;",
-	"P2-;",
-	"P2oAC,Distributor,Amstrad,Orion,Schneider,Awa,Solavox,Saisho,Triumph,Isp;",
-	"d3P2O[5:4],Model,CPC 6128,CPC 664,CPC 464;",
-	"P2O[34:33],Plus model,Off,GX4000,6128+,464+;",
-	"P2OV,Tape progressbar,Off,On;",
-	"P2O[37],SSM markers,Off,On;",
+	"P2F5,ROM,Load Dandanator ROM;",
+	"h9P2R[32],Reset & detach Dandanator;",
 
-	"d3P3,ROM slots;",
 	"P3-;",
-	"d3P3O[55:51],ROM slot,Lower OS,Upper 0,Upper 1,Upper 2,Upper 3,Upper 4,Upper 5,Upper 6,Upper 7,Upper 8,Upper 9,Upper 10,Upper 11,Upper 12,Upper 13,Upper 14,Upper 15;",
-	"d3P3F9,ROM,Load into selected slot;",
+	"P3OPQ,Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
+	"P3OST,Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
+	"P3O[50:49],Border,Full,Narrow,None;",
+	"h1P3OR,Vertical crop,No,Yes;",
+	"P3O9A,Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%;",
+	"P3OU,Pixel clock,16MHz,Adaptive;",
+	"H2P3OBD,Display,Color (GA),Color (ASIC),Green (GT-65),Amber,Cyan,White;",
+	"H3P3O[58:56],Display,Color,Green,Amber,Cyan,White (MM-12);",
+	"P3OV,Tape progressbar,Off,On;",
+	"P3-;",
+	"P3O78,Stereo mix,none,25%,50%,100%;",
 
-	// LLAPI12 BEGIN menu
-	"P4,LLAPI Inputs;",
 	"P4-;",
-	"P4O[57:56],Port 1,GX4000 LLAPI 1/2,GX4000 LLAPI 2/1,Digital LLAPI raw,USB;",
-	"P4O[59:58],Port 2,GX4000 LLAPI 1/2,GX4000 LLAPI 2/1,Digital LLAPI raw,USB;",
-	"P4-;",
-	"P4-,GX4000: report buttons 1 and 2;",
-	"P4-,Digital raw: buttons 1 to 3;",
-	"P4-,Select the connected controller;",
-	"P4-,SNAC takes priority over LLAPI;",
-	"P5,Controller Guide;",
+	"P4OI,Joysticks swap,No,Yes;",
+	"P4O[62:61],SNAC,Off,Player 1,Player 2;",
+	"P4OM,Right Shift,Backslash,Shift;",
+	"P4ON,Keypad,Numbers,Symbols;",
+
 	"P5-;",
-	"P5-,Sampled before OSD opened:;",
-	"HAHBHCP5-,Port 1: USB selected;",
-	"hAHBHCP5-,Port 1: SNAC owns USER_IO;",
-	"HAhBHCP5-,Port 1: No LLAPI report;",
-	"hAhBHCP5-,Port 1: GX4000 ID2;",
-	"HAHBhCP5-,Port 1: Mega Drive ID20/21;",
-	"hAHBhCP5-,Port 1: Master System ID22;",
-	"HAhBhCP5-,Port 1: Atari 7800 ID4;",
-	"hAhBhCP5-,Port 1: Other LLAPI;",
-	"HDHEHFP5-,Port 2: USB selected;",
-	"hDHEHFP5-,Port 2: SNAC owns USER_IO;",
-	"HDhEHFP5-,Port 2: No LLAPI report;",
-	"hDhEHFP5-,Port 2: GX4000 ID2;",
-	"HDHEhFP5-,Port 2: Mega Drive ID20/21;",
-	"hDHEhFP5-,Port 2: Master System ID22;",
-	"HDhEhFP5-,Port 2: Atari 7800 ID4;",
-	"hDhEhFP5-,Port 2: Other LLAPI;",
-	"P5-;",
-	"P5-,Detection does not select a profile;",
-	// LLAPI12 END menu
+	"h3P5O[55:51],ROM slot,Lower OS,Upper 0,Upper 1,Upper 2,Upper 3,Upper 4,Upper 5,Upper 6,Upper 7,Upper 8,Upper 9,Upper 10,Upper 11,Upper 12,Upper 13,Upper 14,Upper 15;",
+	"h3P5F9,ROME??,Load into selected slot;",
+	"h3P5FC2,CRO,Load ROM set;",
+
+	"P6-;",
+`ifdef V1_CRT_RESPONSE_PRIVATE
+	"P6O[36:35],Video output,Full,Raw pixels,Raw CRT,CRT response;",
+`else
+	"P6O[36:35],Sync filter,Full,Raw pixels,Raw CRT;",
+`endif
+	"P6O[37],SSM markers (dev),Off,On;",
+	"H6P6T[38],Save snapshot (dev);",
+
 	"-;",
-	"R0,Reset & apply model;",
-	"R[32],Reset & Detach Dandanator;",
+	"R0,Reset;",
 	"J,Fire 1,Fire 2,Fire 3;",
 	"I,Snapshot saved,Snapshot refused,Snapshot cancelled;",
 	"V,v",`BUILD_ID
@@ -221,18 +194,6 @@ wire  [1:0] buttons;
 wire  [6:0] joy1_usb;
 wire  [6:0] joy2_usb;
 wire [63:0] status;
-// LLAPI12 BEGIN declarations
-wire [6:0] joy1_host, joy2_host;
-wire [6:0] llapi_user_out;
-wire [1:0] llapi_connected;
-wire [5:0] llapi_guide_state;
-wire [15:0] native_status_menumask;
-wire [1:0] llapi_profile_0 = status[57:56];
-wire [1:0] llapi_profile_1 = status[59:58];
-wire llapi_selected = !(|snac_player) &&
-                      (llapi_profile_0 != 2'd3 || llapi_profile_1 != 2'd3);
-assign status_menumask = {llapi_guide_state, native_status_menumask[9:0]};
-// LLAPI12 END declarations
 
 wire        forced_scandoubler;
 wire [21:0] gamma_bus;
@@ -261,6 +222,10 @@ wire [6:0] joy2     = joydb_2ena ? joy2_db9 : joydb_1ena ? joy1_usb : joy2_usb;
 wire [63:0] load_status_in;
 wire load_status_set;
 wire [1:0] plus_model;
+wire [1:0] plus_model_requested;
+// Declared ahead of the port connections that use them (see valid_model below).
+wire reset_apply;
+wire dan_eeprom_loaded;
 
 hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io
 (
@@ -282,8 +247,8 @@ hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io
 	.ps2_key(ps2_key),
 	.ps2_mouse(ps2_mouse),
 
-	.joystick_0(joy1_host),
-	.joystick_1(joy2_host),
+	.joystick_0(joy1_usb),
+	.joystick_1(joy2_usb),
 
 	.buttons(buttons),
 	.status(status),
@@ -306,19 +271,6 @@ hps_io #(.CONF_STR(CONF_STR), .VDNUM(2)) hps_io
 	.info(save_info)
 );
 
-// LLAPI12 BEGIN bridge
-gx4000_llapi_bridge llapi_bridge (
-    .clk_50(CLK_50M), .clk_sys(clk_sys),
-    .reset(RESET | ~locked | reset_apply), .snac_active(|snac_player),
-    .osd_open(OSD_STATUS), .vblank(vbl),
-    .profile_0(llapi_profile_0), .profile_1(llapi_profile_1),
-    .user_in(USER_IN), .user_out(llapi_user_out),
-    .usb_joy_0(joy1_host), .usb_joy_1(joy2_host),
-    .joy_0(joy1_usb), .joy_1(joy2_usb),
-    .connected(llapi_connected), .guide_state(llapi_guide_state)
-);
-// LLAPI12 END bridge
-wire        rom_download = ioctl_download && rom_route_active;
 wire        tape_download = ioctl_download && (ioctl_index == 4);
 wire        dan_download = ioctl_download && (ioctl_index == 5);
 wire        dan_write_accepted;
@@ -326,8 +278,9 @@ wire        sna_download_request = ioctl_download && (ioctl_index == 6);
 wire        sna_download;
 wire        sna_unavailable;
 wire  [1:0] classic_crtc_type;
-wire        cpr_download = ioctl_download && (ioctl_index == 8);
-wire        cpr_ioctl_wait;
+wire        cart_download;
+wire        cart_load_published;
+wire        cart_ioctl_wait;
 
 dandanator_loader_bounds dandanator_loader_bounds
 (
@@ -377,10 +330,10 @@ wire        sna_load;
 wire        sna_hold;
 wire        sna_owner_reset_hold;
 reg         old_sna_download_reset = 1'b0;
-reg   [2:0] cpr_apply_cnt = 3'd0;
-reg         cpr_finish_pending = 1'b0;
-reg         old_cpr_download = 1'b0;
-reg         old_cpr_download_reset = 1'b0;
+reg   [2:0] cart_apply_cnt = 3'd0;
+reg         cart_finish_pending = 1'b0;
+reg         old_cart_download = 1'b0;
+reg         old_cart_download_reset = 1'b0;
 
 wire        sna_hsync;
 wire        sna_crtc_vs;
@@ -439,7 +392,10 @@ function automatic [1:0] valid_model(input [1:0] requested);
 	end
 endfunction
 
-wire [1:0] menu_model = valid_model(status[5:4]);
+// Applied at reset_apply by hardware_apply_pending (instanced beside reset_apply).
+wire [1:0] applied_model;
+wire [2:0] applied_distributor;
+wire [1:0] menu_model = valid_model(applied_model);
 
 // Z80/PPI/PSG/RAM-config/memory-size header decode, shared with the B18
 // save/reload fixture. `wr`/`addr`/`data` are exactly the old inline
@@ -521,7 +477,7 @@ wire        plus_sna_unlock;
 wire        plus_sna_ioctl_wait;
 wire        plus_sna_busy;
 
-assign ioctl_wait = romdl_wait | (sna_download && ((|sna_rle_count && (sna_rle_state == 2'd0)) || plus_sna_ioctl_wait)) | cpr_ioctl_wait | tape_queue_wait;
+assign ioctl_wait = romdl_wait | (sna_download && ((|sna_rle_count && (sna_rle_state == 2'd0)) || plus_sna_ioctl_wait)) | cart_ioctl_wait | tape_queue_wait;
 
 // A 8MB bank is split to 2 halves
 // Fist 4 MB is OS ROM + RAM pages + MF2 ROM
@@ -533,35 +489,61 @@ reg   [1:0] boot_bank;
 reg   [7:0] boot_dout;
 
 wire [255:0] rom_map;
+wire [255:0] rom_map_loaded;
+assign rom_map = rom_map_loaded | {240'd0, rom_set_upper};
 
-// B10-3: page/combo have a single sequential driver (the download
-// always block below, the only page <= / combo <= writer); rom_loader_route
-// reads page combinationally and never writes it.
-reg   [8:0] page = 0;
-reg         combo = 0;
-reg   [1:0] rom_selected_bank = 0;
-reg   [4:0] rom_selected_slot = 0;
-reg         rom_selected_full = 0;
-
-wire        rom_route_active;
+wire        rom_download;
+// Firmware language applied at the last reset_apply (0 English, 1 French,
+// 2 Spanish, 3 Danish); the OSD request is status[40:39].
+wire  [1:0] firmware_language;
+// CPU SDRAM address before and after the firmware-language page remap.
+wire [22:0] cpu_mem_a = mf2_rom_en ? {9'h0ff, cpu_addr[13:0]} : ram_a;
+wire  [8:0] cpu_mem_page;
+wire  [1:0] cpu_mem_bank;
+// Upper ROMs supplied by the committed ROM set (.cro) to the running model.
+wire [15:0] rom_set_upper;
+wire [13:0] rom_route_dest_a_lo;
 wire        rom_route_valid;
 wire  [1:0] rom_route_initial_bank;
 wire  [8:0] rom_route_dest_a_hi;
 wire        rom_route_promote;
+wire        rom_write_done = ce_ref && boot_wr && romdl_wait &&
+                             !(rom_download && rom_route_promote && boot_bank == 2'd0);
 
-rom_loader_route rom_loader_route
+classic_rom_loader classic_rom_loader
 (
+	.clk(clk_sys),
+	.ioctl_download(ioctl_download),
 	.ioctl_index(ioctl_index),
-	.ioctl_addr(ioctl_addr[24:14]),
-	.page(page),
-	.selected_bank(rom_selected_bank),
-	.selected_slot(rom_selected_slot),
-	.selected_full(rom_selected_full),
-	.rom_active(rom_route_active),
+	.ioctl_file_ext(ioctl_file_ext[15:0]),
+	.ioctl_addr(ioctl_addr),
+	.ioctl_wr(ioctl_wr),
+	.ioctl_dout(ioctl_dout),
+	.cold_boot_hold(status[0]),
+	.menu_model(menu_model),
+	.menu_slot(status[55:51]),
+	.write_done(rom_write_done),
+	.write_last_byte(&boot_a[13:0]),
+	.write_commit(ce_ref && boot_wr && romdl_wait),
+	.write_bank(boot_bank),
+	.write_page(boot_a[22:14]),
+	.reset_apply(reset_apply),
+	.language_request(status[40:39]),
+	.firmware_language(firmware_language),
+	.read_enable(!plus_mode && !dan_ena),
+	.read_bank(mem_bank),
+	.read_page(cpu_mem_a[22:14]),
+	.read_page_mapped(cpu_mem_page),
+	.read_bank_mapped(cpu_mem_bank),
+	.map_enable(!plus_mode),
+	.rom_set_upper(rom_set_upper),
+	.rom_set_ignored(),
+	.rom_download(rom_download),
 	.addr_valid(rom_route_valid),
 	.initial_bank(rom_route_initial_bank),
 	.dest_a_hi(rom_route_dest_a_hi),
-	.promote_bank0_to_bank1(rom_route_promote)
+	.dest_a_lo(rom_route_dest_a_lo),
+	.promote(rom_route_promote)
 );
 
 reg         romdl_wait = 0;
@@ -609,6 +591,7 @@ always @(posedge clk_sys) begin
 			if (rom_route_valid) begin
 				boot_bank     <= rom_route_initial_bank;
 				boot_a[22:14] <= rom_route_dest_a_hi;
+				boot_a[13:0]  <= rom_route_dest_a_lo;
 			end
 			else romdl_wait <= 0;
 		end
@@ -620,37 +603,11 @@ always @(posedge clk_sys) begin
 			boot_wr <= 0;
 			// load expansion ROM into both banks if manually loaded or boot name is boot.eXX
 			if(rom_download && rom_route_promote && !boot_bank) boot_bank <= 1;
-			else begin
-				{boot_wr, romdl_wait} <= 0;
-				if (rom_download && ioctl_index == 8'd9 && (&boot_a[13:0]))
-					rom_selected_full <= 1; // never accept a wrapped address
-				if(combo && &boot_a[13:0]) begin
-					combo <= 0;
-					page  <= 9'h1FF;
-				end
-			end
+			else {boot_wr, romdl_wait} <= 0;
 		end
 	end
 
 	old_download <= ioctl_download;
-	if(~old_download & ioctl_download & rom_download) begin
-		if(ioctl_index == 8'd9) begin
-			// ROM downloads reset and apply the requested classic model.
-			rom_selected_bank <= menu_model;
-			rom_selected_slot <= status[55:51];
-			rom_selected_full <= 0;
-			combo <= 0;
-		end else if(ioctl_index) begin
-			page <= 9'h1EE; // some unused page for malformed file extension
-			combo <= 0;
-			if(ioctl_file_ext[15:8] >= "0" && ioctl_file_ext[15:8] <= "9") page[7:4] <= ioctl_file_ext[11:8];
-			if(ioctl_file_ext[15:8] >= "A" && ioctl_file_ext[15:8] <= "F") page[7:4] <= ioctl_file_ext[11:8]+4'd9;
-			if(ioctl_file_ext[7:0]  >= "0" && ioctl_file_ext[7:0]  <= "9") page[3:0] <= ioctl_file_ext[3:0];
-			if(ioctl_file_ext[7:0]  >= "A" && ioctl_file_ext[7:0]  <= "F") page[3:0] <= ioctl_file_ext[3:0] +4'd9;
-			if(ioctl_file_ext[15:0] == "ZZ") page <= 0;
-			if(ioctl_file_ext[15:0] == "Z0") begin page <= 0; combo <= 1; end
-		end
-	end
 	if(~old_download & ioctl_download & sna_download) begin
 		sna_chunk_force_128k <= 1'b0;
 		sna_chunk_name <= 32'd0;
@@ -778,13 +735,13 @@ always @(posedge clk_sys) begin
 			end
 		end
 	end
-	old_cpr_download <= cpr_download;
-	if(old_cpr_download & ~cpr_download) cpr_finish_pending <= 1'b1;
-	if(cpr_finish_pending && !cart_service_busy) begin
-		cpr_finish_pending <= 1'b0;
-		cpr_apply_cnt <= 3'd7;
+	old_cart_download <= cart_download;
+	if(old_cart_download & ~cart_download) cart_finish_pending <= 1'b1;
+	if(cart_finish_pending && !cart_service_busy) begin
+		cart_finish_pending <= 1'b0;
+		cart_apply_cnt <= 3'd7;
 	end
-	else if(cpr_apply_cnt) cpr_apply_cnt <= cpr_apply_cnt - 1'd1;
+	else if(cart_apply_cnt) cart_apply_cnt <= cart_apply_cnt - 1'd1;
 end
 
 plus_sna_apply sna_apply
@@ -809,8 +766,9 @@ plus_load_model load_model
 (
  .clk(clk_sys),
  .status(status),
+ .reset_apply(reset_apply),
  .fn_toggle(Fn[1]),
- .cpr_apply(cpr_finish_pending && !cart_service_busy),
+ .cpr_apply(cart_load_published),
  .cpr_image_valid(cart_image_valid),
  .sna_download(sna_download),
  .sna_header_wr(sna_download && ioctl_wr && (ioctl_addr < 25'h100)),
@@ -818,6 +776,7 @@ plus_load_model load_model
  .sna_data(ioctl_dout),
  .sna_prepare(sna_apply_cnt == 3'd5),
  .plus_model(plus_model),
+ .plus_model_requested(plus_model_requested),
  .status_in(load_status_in),
  .status_set(load_status_set)
 );
@@ -890,8 +849,8 @@ wire [15:0] vram_dout;
 wire [14:0] vram_addr;
 
 // Plus model decode outputs are declared before the SDRAM bank select (HF-3).
-// plus_model comes from load_model, including a pending selection until Main
-// echoes the OSD status request.
+// plus_model comes from load_model: the menu value applied at reset_apply, or
+// a cartridge/SNA load selection made while the applied model was Off.
 wire       plus_mode;
 wire       plus_ram_128k;
 wire       plus_has_fdc;
@@ -913,7 +872,7 @@ rom_presence_map rom_presence (
 	.write_bank(boot_bank),
 	.write_slot(boot_a[21:14]),
 	.read_bank(classic_bank),
-	.present(rom_map)
+	.present(rom_map_loaded)
 );
 
 sdram sdram
@@ -926,13 +885,13 @@ sdram sdram
 
 	.oe  (reset ? 1'b0      : mem_rd & ~mf2_ram_en & ~plus_cart_own & ~plus_aspage_sel),
 	.we  (reset ? boot_wr   : mem_wr & ~mf2_ram_en & ~mf2_rom_en & ~plus_aspage_sel),
-	.addr(reset ? boot_a    : mf2_rom_en ? {9'h0ff, cpu_addr[13:0]} : dan_ena ? {4'd0, dan_bank, cpu_addr[13:0]} : ram_a),
-	.bank(reset ? boot_bank : dan_ena ? 2'b11 : mem_bank),
+	.addr(reset ? boot_a    : (dan_ena && !mf2_rom_en) ? {4'd0, dan_bank, cpu_addr[13:0]} : {cpu_mem_page, cpu_mem_a[13:0]}),
+	.bank(reset ? boot_bank : dan_ena ? 2'b11 : cpu_mem_bank),
 	.din (reset ? boot_dout : cpu_dout),
 	.dout(ram_dout),
 	// Cartridge memory service (P-1 contract, production-connected at P0).
 	// The service owns all cartridge region policy; the controller sees a
-	// generic held request on bank 3. The SNA save borrows the same port
+	// generic held request. The SNA save borrows the same port
 	// through sna_cart_mux; cart_dout is shared, the acknowledge is not.
 	.cart_req(sdram_cart_req),
 	.cart_wr(sdram_cart_wr),
@@ -959,8 +918,27 @@ reg [1:0] model = 2'd0;
 reg reset;
 
 // MiSTer Main holds status[0] while sending the saved options at cold boot.
-wire reset_apply = RESET | status[0] | status[32] | buttons[1] | key_reset;
+assign reset_apply = RESET | status[0] | status[32] | buttons[1] | key_reset;
 wire reset_base = reset_apply | rom_download | dan_download | sna_owner_reset_hold;
+wire [1:0] classic_crtc_applied;
+wire apply_pending;
+
+hardware_apply_pending hardware_apply
+(
+	.clk(clk_sys),
+	.reset_apply(reset_apply),
+	.model_requested(status[5:4]),
+	.distributor_requested(status[44:42]),
+	.model(applied_model),
+	.distributor(applied_distributor),
+	.crtc_requested(status[3:2]),
+	.crtc_applied(classic_crtc_applied),
+	.plus_model_requested(plus_model_requested),
+	.plus_model_applied(plus_model),
+	.language_requested(status[40:39]),
+	.language_applied(firmware_language),
+	.apply_pending(apply_pending)
+);
 
 classic_crtc_select classic_crtc_selector
 (
@@ -971,6 +949,7 @@ classic_crtc_select classic_crtc_selector
 	.sna_download_request(sna_download_request),
 	.sna_hold(sna_hold),
 	.crtc_type(classic_crtc_type),
+	.applied_request(classic_crtc_applied),
 	.sna_unavailable(sna_unavailable),
 	.sna_download(sna_download)
 );
@@ -980,8 +959,8 @@ classic_crtc_select classic_crtc_selector
 // through sna_finish_pending/sna_apply_cnt until the delayed sna_load pulse.
 // Other reset/download sources still discard an incomplete or retained SNA.
 wire sna_parser_reset = reset_apply | rom_download | dan_download |
-                        cpr_download | cpr_finish_pending | (old_cpr_download_reset & ~cpr_download) |
-                        (cpr_apply_cnt != 3'd0);
+                        cart_download | cart_finish_pending | (old_cart_download_reset & ~cart_download) |
+                        (cart_apply_cnt != 3'd0);
 
 wire plus_asic_reset = sna_parser_reset | (sna_download & ~old_sna_download_reset);
 
@@ -989,9 +968,9 @@ always @(posedge clk_sys) begin
 	if(sna_load) model <= sna_model;
 	else if(reset) model <= menu_model;
 	old_sna_download_reset <= sna_download;
-	old_cpr_download_reset <= cpr_download;
-	reset <= reset_base | cpr_download | cpr_finish_pending |
-	         (old_cpr_download_reset & ~cpr_download) | (cpr_apply_cnt != 3'd0);
+	old_cart_download_reset <= cart_download;
+	reset <= reset_base | cart_download | cart_finish_pending |
+	         (old_cart_download_reset & ~cart_download) | (cart_apply_cnt != 3'd0);
 end
 
 ////////////////////// CDT playback ///////////////////////////////
@@ -1215,6 +1194,10 @@ always @(posedge clk_sys) begin
 	else mf2_ram_out <= mf2_ram[mf2_ram_a];
 end
 
+// status[15:14]: 0 Disabled (default), 1 Enabled, 2 Hidden; 3 is unused.
+wire mf2_disabled = status[15] == status[14];
+wire mf2_start_hidden = status[15:14] != 2'b01;
+
 always @(posedge clk_sys) begin
 	reg old_key_nmi, old_m1, old_io_wr;
 
@@ -1224,11 +1207,11 @@ always @(posedge clk_sys) begin
 
 	if (reset) begin
 		mf2_en <= 0;
-		mf2_hidden <= |status[15:14];
+		mf2_hidden <= mf2_start_hidden;
 		mf2_nmi <= 0;
 	end
 
-	if(~old_key_nmi & key_nmi & ~mf2_en & ~status[15]) mf2_nmi <= 1;
+	if(~old_key_nmi & key_nmi & ~mf2_en & ~mf2_disabled) mf2_nmi <= 1;
 	if (mf2_nmi & ~old_m1 & m1 & (cpu_addr == 'h66)) begin
 		mf2_en <= 1;
 		mf2_hidden <= 0;
@@ -1239,7 +1222,7 @@ always @(posedge clk_sys) begin
 	end
 
 	if (~old_io_wr & io_wr & cpu_addr[15:2] == 14'b11111110111010) begin //fee8/feea
-		mf2_en <= ~cpu_addr[1] & ~mf2_hidden & ~status[15];
+		mf2_en <= ~cpu_addr[1] & ~mf2_hidden & ~mf2_disabled;
 	end else if (~old_io_wr & io_wr & |mf2_store_addr[12:0]) begin //store hw register in MF2 RAM
 		if (cpu_addr[15:8] == 8'h7f & cpu_dout[7:6] == 2'b00) mf2_pen_index <= cpu_dout[4:0];
 		if (cpu_addr[15:8] == 8'hbc) mf2_crtc_register <= cpu_dout[3:0];
@@ -1395,7 +1378,10 @@ plus_menu_capability_mask menu_capability_mask
 	.plus_has_fdc(plus_has_fdc),
 	.plus_has_tape(plus_has_tape),
 	.sna_unavailable(sna_unavailable),
-	.status_menumask(native_status_menumask)
+	.apply_pending(apply_pending),
+	.dandanator_attached(dan_eeprom_loaded),
+	.classic_requested(plus_model_requested == 2'd0),
+	.status_menumask(status_menumask)
 );
 
 //////////////////// Plus cartridge path (P0) ///////////////////////////
@@ -1490,11 +1476,10 @@ wire       plus_asic_rd;
 wire plus_aspage_sel = plus_mode & plus_aspage_on &
                        (mem_rd | mem_wr) & (cpu_addr[15:14] == 2'b01);
 
-// CPR loader stream (P0): the parser validates the RIFF envelope and cbNN
-// chunks and streams page bytes into the cartridge memory service. Its
-// ioctl_wait output joins the download throttle above so the HPS paces the
-// byte stream while writes are outstanding.
+// The cartridge loader routes CPR and CRO into the same SDRAM service.
+// ioctl_wait paces the stream while a cartridge write is outstanding.
 wire        cart_load_begin;
+wire        cart_load_preserve;
 wire        cart_load_commit;
 wire        cart_load_abort;
 wire        cart_load_valid;
@@ -1504,18 +1489,21 @@ wire [7:0]  cart_load_data;
 wire        cart_load_ready;
 wire        cart_load_error;
 
-plus_cpr_parser cpr_parser
+plus_cartridge_loader cartridge_loader
 (
 	.clk(clk_sys),
 	.reset(reset_base),
 
-	.cpr_download(cpr_download),
+	.ioctl_download(ioctl_download),
+	.ioctl_index(ioctl_index),
+	.download(cart_download),
 	.ioctl_wr(ioctl_wr),
 	.ioctl_addr(ioctl_addr),
 	.ioctl_dout(ioctl_dout),
-	.ioctl_wait(cpr_ioctl_wait),
+	.ioctl_wait(cart_ioctl_wait),
 
 	.load_begin(cart_load_begin),
+	.load_preserve(cart_load_preserve),
 	.load_commit(cart_load_commit),
 	.load_abort(cart_load_abort),
 	.load_valid(cart_load_valid),
@@ -1523,7 +1511,8 @@ plus_cpr_parser cpr_parser
 	.load_offset(cart_load_offset),
 	.load_data(cart_load_data),
 	.load_ready(cart_load_ready),
-	.load_error(cart_load_error)
+	.load_error(cart_load_error),
+	.ignored_roms()
 );
 
 plus_cartridge_memory cartridge_memory
@@ -1531,12 +1520,11 @@ plus_cartridge_memory cartridge_memory
 	.clk(clk_sys),
 	.cold_reset(reset_base),
 	// B6: Reset & Detach Dandanator (R[32]) resets the machine and detaches
-	// the Dandanator only.  The Plus image is replaced atomically by CPR
-	// loads and keeps its module-level detach API for standalone users
-	// without exposing it here.
+	// the Dandanator only. The Plus cartridge persists through that reset.
 	.detach(1'b0),
 
 	.load_begin(cart_load_begin),
+	.load_preserve(cart_load_preserve),
 	.load_commit(cart_load_commit),
 	.load_abort(cart_load_abort),
 	.load_valid(cart_load_valid),
@@ -1553,6 +1541,7 @@ plus_cartridge_memory cartridge_memory
 	.cpu_granted(plus_cart_granted),
 	.cpu_data(plus_cart_data),
 
+	.load_published(cart_load_published),
 	.image_valid(cart_image_valid),
 	.busy(cart_service_busy),
 
@@ -1596,7 +1585,7 @@ Amstrad_motherboard #(.ENABLE_CRT_RESPONSE(ENABLE_CRT_RESPONSE)) motherboard
 	.Fn(Fn),
 
 	.no_wait(status[6] & ~tape_motor),
-	.ppi_jumpers({1'b1, ~status[44:42]}),
+	.ppi_jumpers({1'b1, ~applied_distributor}),
 	.crtc_type(classic_crtc_type),
 	// 0 Full, 1 Raw pixels, 2 Raw CRT; private3 only when explicitly compiled.
 	// Raw pixels keeps the whole Full acquisition tuple and changes only the
@@ -1777,7 +1766,6 @@ wire dan_ramdis;
 wire dan_eeprom_nce;
 wire dan_eeprom_nwr;
 //wire dan_nnmi;
-wire dan_eeprom_loaded;
 wire dan_ena;
 
 plus_legacy_cart_gate legacy_cart_gate
@@ -1862,10 +1850,10 @@ amstrad_video_output video_output (
     .raw_crt(view_raw_crt), .native_cadence(view_native_cadence), .pixel_vblank(view_pixel_vblank), .plus_mode(view_plus_mode),
     .plus_full_pixel(view_plus_full), .plus_full_vblank(plus_full_vblank),
     .mode(view_mode), .scale(status[10:9]), .ar(status[26:25]),
-    .integer_scale(status[29:28]), .mix(status[13:11]),
+    .integer_scale(status[29:28]), .mix(status[13:11]), .plus_display(status[58:56]),
     .r4(view_r4), .g4(view_g4), .b4(view_b4), .hs(view_hs), .vs(view_vs), .hbl(view_hbl), .vbl(view_vbl),
     .pixel_rate_select(status[30]), .forced_scandoubler(forced_scandoubler),
-    .field_in(view_field), .vcrop_en(status[27]), .narrow_border(status[50]),
+    .field_in(view_field), .vcrop_en(status[27]), .border_crop(status[50:49]),
     .HDMI_WIDTH(HDMI_WIDTH), .HDMI_HEIGHT(HDMI_HEIGHT),
     .HDMI_FREEZE(HDMI_FREEZE), .progress_pix(view_progress_pix), .gamma_bus(gamma_bus),
     .CE_PIXEL(CE_PIXEL), .VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B),
@@ -2162,8 +2150,14 @@ end
 
 wire [7:0] audio_l, audio_r;
 
-wire [8:0] audio_sys_l = audio_l + {tape_rec, 1'b0, tape_play & status[20], 3'd0};
-wire [8:0] audio_sys_r = audio_r + {tape_rec, 1'b0, tape_play & status[20], 3'd0};
+// CPC 6128 service schematic (CPU and tape/sound): PC5 drives cassette
+// write data at the tape connector. The stereo jack and speaker take PSG audio.
+// Both tape signals are a monitor that Tape sound enables. Software that
+// toggles PC5 without saving, such as the Before the Flood music player,
+// otherwise adds a loud 50 Hz buzz.
+wire tape_write_monitor = tape_rec & status[20];
+wire [8:0] audio_sys_l = audio_l + {tape_write_monitor, 1'b0, tape_play & status[20], 3'd0};
+wire [8:0] audio_sys_r = audio_r + {tape_write_monitor, 1'b0, tape_play & status[20], 3'd0};
 
 assign AUDIO_S   = 0;
 assign AUDIO_MIX = status[8:7];
