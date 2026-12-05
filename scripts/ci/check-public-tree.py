@@ -92,6 +92,8 @@ PUBLIC_LLAPI = {
     'llapi/rtl/llapi_protocol.sv',
     'llapi/rtl/llapi_snapshot_cdc.sv',
     'llapi/tests/Makefile',
+    'llapi/tests/check_ascal_vcounter.py',
+    'llapi/tests/check_video_luma.py',
     'llapi/tests/extract_native_routes.py',
     'llapi/tests/llapi_test_peer.sv',
     'llapi/tests/run_native.py',
@@ -101,6 +103,7 @@ PUBLIC_LLAPI = {
     'llapi/tests/tb_gx4000_serial_bridge.sv',
     'llapi/tests/tb_llapi12_port.sv',
     'llapi/tests/tb_snapshot_cdc.sv',
+    'llapi/tests/tb_video_luma_equivalence.sv',
     'llapi/tests/test_cdc_constraints.tcl',
     'llapi/tests/test_guide_menu.py',
 }
