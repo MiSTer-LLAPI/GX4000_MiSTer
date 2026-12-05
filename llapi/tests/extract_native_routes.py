@@ -21,19 +21,36 @@ NATIVE_LLAPI_TOOLS_STEP = """      - name: Install LLAPI verification tools
           sudo apt-get install -y iverilog tcl
 
 """
+NATIVE_HISTORICAL_ENGINES_STEP = """      - name: Fetch pinned historical CRTC engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          historical_commit=d46609d066aafb6b182fd6fa504a91719500cd91
+          git fetch --no-tags https://github.com/renaudguerin/Amstrad_MiSTer.git "$historical_commit"
+          test "$(git rev-parse "$historical_commit:rtl/crtc_type0_engine.v")" = 169d958bedeaaf08496f92f538aae1ee878de0da
+          test "$(git rev-parse "$historical_commit:rtl/crtc_type1_engine.v")" = f00866b16572f0bd468229a85a3017a8a1aa20c8
+
+"""
 
 
 def check_native_workflow(source, upstream):
     # Keep every native gate and job intact. The only adaptations are the
     # reviewed branch exclusions and real prerequisites for the LLAPI bench
-    # selected by the native simulation job on an integration pull request.
+    # selected by the native simulation job, plus the immutable historical
+    # engines already required by the unchanged production-T80 discriminator.
     push = "  push:\n    paths-ignore:"
     replacement = "  push:\n    # These reviewed LLAPI branches have their own pinned compiler/evidence workflow.\n    branches-ignore: [feature/llapi12-default-on, feature/llapi12-upstream-20261205]\n    paths-ignore:"
     tests = "      - name: Run selected behavioral tests and lint\n"
-    assert upstream.count(push) == 1 and upstream.count(tests) == 1
+    historical_checkout = """          # crtc-t80-old-test extracts pre-B8 engines with git show.
+          fetch-depth: 0
+          persist-credentials: false
+
+"""
+    assert upstream.count(push) == 1 and upstream.count(tests) == 1 and upstream.count(historical_checkout) == 1
     expected = upstream.replace(push, replacement, 1).replace(
-        tests, NATIVE_LLAPI_TOOLS_STEP + tests, 1)
-    assert source == expected, "Native workflow differs beyond exact branch exclusions and simulation prerequisites"
+        tests, NATIVE_LLAPI_TOOLS_STEP + tests, 1).replace(
+        historical_checkout, historical_checkout + NATIVE_HISTORICAL_ENGINES_STEP, 1)
+    assert source == expected, "Native workflow differs beyond exact branch exclusions, simulation tools and pinned historical engines"
 
 
 def original(root, name):
