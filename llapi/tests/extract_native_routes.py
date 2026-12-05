@@ -5,6 +5,11 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+import json
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from build_helpers.native import reviewed_ascal_source, reviewed_color_source, reviewed_logic_manifest
 
 UPSTREAM = "665977e7cb7304fe68ea62bdd758af6640b48573"
 CANONICAL = {
@@ -100,6 +105,15 @@ def extract(root, destination):
     check_native_workflow((root / ".github/workflows/build.yml").read_text(),
                           original(root, ".github/workflows/build.yml").decode())
     assert (root / "sim/TESTS.md").read_bytes().startswith(original(root, "sim/TESTS.md"))
+    reviewed_logic_manifest(json.loads((root / "llapi/UPSTREAM.json").read_text()))
+    reviewed_native = {}
+    for name, transform in (("rtl/amstrad_video_color.sv", reviewed_color_source),
+                            ("sys/ascal.vhd", reviewed_ascal_source)):
+        native_before = original(root, name)
+        native_after = (root / name).read_bytes()
+        assert native_after == transform(native_before), "Changed native RTL beyond the exact reviewed substitution: " + name
+        reviewed_native[name] = {"upstream_sha256": hashlib.sha256(native_before).hexdigest(),
+                                 "reviewed_sha256": hashlib.sha256(native_after).hexdigest()}
     # The new port is an intentional public addition. Apart from its explicit
     # file list and workflow, preserve the upstream publication policy exactly.
     policy_path = root / "scripts/ci/check-public-tree.py"
@@ -124,6 +138,7 @@ def extract(root, destination):
     rows = subprocess.check_output(["git", "ls-tree", "-r", "--format=%(objectname)\t%(path)", UPSTREAM], cwd=root).decode().splitlines()
     compared = []
     exceptions = {"Amstrad.sv", "Amstrad.qsf", "files.qip", ".github/workflows/build.yml", "sim/TESTS.md", "scripts/ci/check-public-tree.py"}
+    exceptions.update(reviewed_native)
     for row in rows:
         digest, name = row.split("\t", 1)
         if name in exceptions or name.lower().endswith(".rbf"):
@@ -177,5 +192,6 @@ module gx4000_native_routes (
     emitted += "assign profile0=llapi_profile_0;\nassign profile1=llapi_profile_1;\nendmodule\n"
     destination.write_text(emitted)
     return {"upstream": UPSTREAM, "native_files_compared": compared,
+            "reviewed_native_rtl": reviewed_native,
             "upstream_top_sha256": hashlib.sha256(upstream_top).hexdigest(),
             "generated_sha256": hashlib.sha256(emitted.encode()).hexdigest()}
