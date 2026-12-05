@@ -65,3 +65,21 @@ set_global_assignment -name VERILOG_FILE rtl/Amstrad_motherboard.v
 set_global_assignment -name VERILOG_FILE rtl/progressbar.v
 set_global_assignment -name SDC_FILE Amstrad.sdc
 set_global_assignment -name SYSTEMVERILOG_FILE Amstrad.sv
+
+
+# LLAPI1.2 GX4000 candidate; preserve all native CPC/Plus/GX4000 sources.
+set_global_assignment -name SYSTEMVERILOG_FILE llapi/rtl/llapi_protocol.sv
+set_global_assignment -name SYSTEMVERILOG_FILE llapi/rtl/llapi_controller_port.sv
+set_global_assignment -name SYSTEMVERILOG_FILE llapi/rtl/llapi_snapshot_cdc.sv
+set_global_assignment -name SYSTEMVERILOG_FILE llapi/rtl/gx4000_llapi_decode.sv
+set_global_assignment -name SYSTEMVERILOG_FILE llapi/rtl/gx4000_llapi_bridge.sv
+set_global_assignment -name SDC_FILE llapi/constraints.sdc
+# Keep mailbox endpoints unique through synthesis and router optimization.
+set_instance_assignment -name ADV_NETLIST_OPT_ALLOWED NEVER_ALLOW -entity llapi_snapshot_cdc -to *
+set_instance_assignment -name PHYSICAL_SYNTHESIS_REGISTER_RETIMING OFF -entity llapi_snapshot_cdc -to *
+set_instance_assignment -name PHYSICAL_SYNTHESIS_REGISTER_DUPLICATION OFF -entity llapi_snapshot_cdc -to *
+set_instance_assignment -name PHYSICAL_SYNTHESIS_ASYNCHRONOUS_SIGNAL_PIPELINING OFF -entity llapi_snapshot_cdc -to *
+set_instance_assignment -name PRESERVE_REGISTER ON -entity llapi_snapshot_cdc -to *
+set_instance_assignment -name DONT_MERGE_REGISTER ON -entity llapi_snapshot_cdc -to *
+set_instance_assignment -name SYNCHRONIZER_IDENTIFICATION FORCED -entity llapi_snapshot_cdc -to arrived_meta
+set_instance_assignment -name SYNCHRONIZER_IDENTIFICATION FORCED -entity llapi_snapshot_cdc -to returned_meta
