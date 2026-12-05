@@ -12,6 +12,7 @@ REQUIRED_COMMANDS = {"version_check", "pin_check", "index_check", "selected_test
 REQUIRED_BENCHES = {
     "sim video-presentation-test", "sim ssm-dt-trace-test", "sim b18-save-admission-test",
     "sim/plus run/rom_loader_route_tests", "sim/plus run/rom_presence_tests",
+    "sim/plus run/classic_rom_loader_tests",
     "llapi/tests functional-test",
 }
 

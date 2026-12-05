@@ -12,7 +12,7 @@ import subprocess
 
 UPSTREAM_REPOSITORY = "renaudguerin/Amstrad_MiSTer"
 UPSTREAM_REF = "refs/heads/master"
-UPSTREAM_SHA = "065d7ec13320e4a2ef0f8f8147179a0d6fa5600f"
+UPSTREAM_SHA = "665977e7cb7304fe68ea62bdd758af6640b48573"
 LEGACY_SHA = None
 REMOTE_URL = "https://github.com/" + UPSTREAM_REPOSITORY + ".git"
 QUERY_TIMEOUT_SECONDS = 45
