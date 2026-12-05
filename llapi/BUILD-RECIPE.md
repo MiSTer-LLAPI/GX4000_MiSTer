@@ -80,11 +80,34 @@ simulation must reject any future upstream use before those bits are reused.
 The full native top is byte-identical after removing the four marked LLAPI
 blocks and reversing the four documented input/mask substitutions.
 
-The QSF has one explicit compiler declaration change: `LAST_QUARTUS_VERSION`
+The QSF has two exact reviewed differences from upstream: `LAST_QUARTUS_VERSION`
 from `17.0.2 Standard Edition` to `17.0.2 Lite Edition`, matching the fork's
-documented compiler. A compiler rewrite of any tracked file remains fatal.
+documented compiler, and one explicit placement retry from `SEED 1` to `SEED 2`.
+Every other QSF byte, including its line endings, is preserved. Both the native
+source guard and compiler preflight reject another seed, an omitted or duplicate
+seed, an extra setting or a compiler rewrite of any tracked file.
 The native `Amstrad.sdc`, `sys/sys_top.sdc` and timing report hook are unchanged.
 Their existing timing exceptions and diagnostics remain visible in evidence.
+
+The retry follows [native PR run 47503337170](https://github.com/MiSTer-LLAPI/GX4000_MiSTer/actions/runs/47503337170),
+which passed the full production-T80 and behavioral gates but failed setup
+at -0.097 ns (TNS -0.190 ns) after compilation. The worst path starts at
+`plus_load_model|plus_model[1]` and ends at `CRTC|vsync_mid_arm_OTERM196`;
+the next endpoint is `CRTC|VSYNC_r_OTERM83_OTERM2685` at -0.093 ns.
+Its 15 logic levels span snapshot hold, GateArray and native CRTC rollover
+logic, with 8.963 ns of routing and 6.183 ns of cell delay. Hold, recovery,
+removal and minimum-pulse-width summaries remained positive. This measured
+failure remains rejected; seed 2 is a single placement trial, not a timing
+waiver or a seed sweep. All RTL, clocks, SDCs, toolchains and native gates
+are unchanged, including the 45-minute production-T80 budget.
+
+The failed run compiled synthetic PR merge
+`63182948a3835514c8a7c45aa5863091699f347d`, whose generated `BUILD_ID` differs
+from an earlier passing run. The normal date/commit build-ID generation is
+preserved. Equal tracked RTL therefore does not imply identical generated
+OSD constants or a reusable timing result. The new exact compiled source
+must pass fresh native and complete multicorner acceptance before publication.
+
 The upstream public-path policy omitted its new native fixture header
 `sim/plus/cartridge_test_image.h`; this integration permits that exact path.
 The source guard restores the upstream policy byte for byte after removing
