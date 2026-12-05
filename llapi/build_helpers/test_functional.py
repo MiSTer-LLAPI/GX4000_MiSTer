@@ -35,7 +35,7 @@ class FunctionalBindingTests(unittest.TestCase):
             archive = Path(temporary) / "archive/VALIDATION.json"
             result = functional_evidence(path, ROOT, archive)
             self.assertTrue(result["accepted"])
-            self.assertEqual(result["passed_cases"], 11)
+            self.assertEqual(result["passed_cases"], 13)
             self.assertEqual(path.read_bytes(), archive.read_bytes())
             self.assertFalse(functional_evidence(path, ROOT, archive)["accepted"])
 
