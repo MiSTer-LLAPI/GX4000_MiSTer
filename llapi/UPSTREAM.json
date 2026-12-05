@@ -76,5 +76,18 @@
     "diagnostic_timing_accepted": false,
     "rtl_clocks_and_sdc_unchanged": true,
     "generated_build_id": "normal date and exact compiled commit; no override"
+  },
+  "logic_timing_candidate": {
+    "parent_source_commit": "7140587f8688b03800cbd0b02aae3ab9565671c6",
+    "parent_source_tree": "ef0b40af354302d79a8ad198efcf02d881076436",
+    "parent_run_id": "47514361114",
+    "parent_native_setup_slack_ns": -0.288,
+    "parent_multicorner_setup_slack_ns": -0.406,
+    "parent_timing_accepted": false,
+    "placement_seed": 2,
+    "rtl_scope": "Exact combinational Plus luma lookup substitution and integer vertical-wrap predicate reassociation",
+    "clocks_sdc_latency_and_priorities_changed": false,
+    "automatic_seed_sweep": false,
+    "result": "pending_new_build"
   }
 }

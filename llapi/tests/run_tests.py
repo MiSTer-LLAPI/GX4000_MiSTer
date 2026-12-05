@@ -57,6 +57,20 @@ def main():
             raise RuntimeError(f"{name} exited {result.returncode}: {log[-2500:]}")
         return log.strip()
 
+    for name, argv in (
+        ("video_luma_equivalence", [sys.executable, "llapi/tests/check_video_luma.py",
+                                    "--output", str(output), "--iverilog", compiler]),
+        ("ascal_vcounter_equivalence", [sys.executable, "llapi/tests/check_ascal_vcounter.py"]),
+    ):
+        try:
+            log = command(name, argv)
+            if not log.startswith("PASS "):
+                raise RuntimeError("The complete equivalence proof did not reach its checkpoint")
+            results.append({"case": name, "passed": True, "result": log})
+            print(log, flush=True)
+        except Exception as exc:
+            results.append({"case": name, "passed": False, "error": str(exc)})
+
     cases = [("decode", "tb_gx4000_decode", []), ("native_routes", "tb_gx4000_native", [])]
     if not args.quick:
         cases += [(f"mailbox_15_half{half}", "tb_snapshot_cdc",

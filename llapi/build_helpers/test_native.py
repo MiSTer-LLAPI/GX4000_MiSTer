@@ -14,7 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_candidate as build
 from build_helpers.functional import source_paths
 from build_helpers.latest_upstream import UPSTREAM_SHA
-from build_helpers.native import native_evidence, REQUIRED_BENCHES, REQUIRED_COMMANDS, VERILATOR_COMMIT
+from build_helpers.native import (
+    native_evidence, REQUIRED_BENCHES, REQUIRED_COMMANDS, VERILATOR_COMMIT,
+    LOGIC_TIMING_CANDIDATE, reviewed_ascal_source, reviewed_color_source, reviewed_logic_manifest,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -30,6 +33,43 @@ def fixture():
 
 
 class NativeBindingTests(unittest.TestCase):
+    def test_video_rewrites_require_exact_source_bytes(self):
+        sys.path.insert(0, str(ROOT / "llapi/tests"))
+        from extract_native_routes import extract
+        original_read = Path.read_bytes
+        for name, transform in (("rtl/amstrad_video_color.sv", reviewed_color_source),
+                                ("sys/ascal.vhd", reviewed_ascal_source)):
+            source = (ROOT / name).read_bytes()
+            upstream = subprocess.check_output(["git", "show", UPSTREAM_SHA + ":" + name], cwd=ROOT)
+            self.assertEqual(source, transform(upstream))
+            self.assertNotEqual(source, upstream)
+            with self.assertRaises(ValueError):
+                transform(source)
+            with tempfile.TemporaryDirectory() as temporary:
+                target = ROOT / name
+                for changed in (upstream, source + b"\n// unreviewed RTL edit\n"):
+                    def changed_read(path, target=target, changed=changed):
+                        return changed if path == target else original_read(path)
+                    with mock.patch.object(Path, "read_bytes", changed_read):
+                        with self.assertRaisesRegex(AssertionError, "beyond the exact reviewed substitution"):
+                            extract(ROOT, Path(temporary) / "routes.sv")
+
+    def test_logic_manifest_rejects_changed_or_missing_failure_provenance(self):
+        manifest = json.loads((ROOT / "llapi/UPSTREAM.json").read_text())
+        reviewed_logic_manifest(manifest)
+        for key in LOGIC_TIMING_CANDIDATE:
+            changed = deepcopy(manifest)
+            changed["logic_timing_candidate"].pop(key)
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                reviewed_logic_manifest(changed)
+        for key, value in (("placement_seed", 3), ("parent_timing_accepted", 0),
+                           ("clocks_sdc_latency_and_priorities_changed", True),
+                           ("result", "timing_passed")):
+            changed = deepcopy(manifest)
+            changed["logic_timing_candidate"][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                reviewed_logic_manifest(changed)
+
     def test_seed_retry_requires_exact_seed_and_every_other_qsf_byte(self):
         sys.path.insert(0, str(ROOT / "llapi/tests"))
         from extract_native_routes import check_native_qsf

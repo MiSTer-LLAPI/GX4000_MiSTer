@@ -85,7 +85,80 @@ wire [7:0] G_plus_raw = {g4[3:0], g4[3:0]};
 wire [7:0] B_plus_raw = {b4[3:0], b4[3:0]};
 
 // Plus-native luma weighting (G:R:B = 9:3:1 / 13) matching CRT monitor options
-wire [15:0] px_plus = R_plus_raw * 16'd59 + G_plus_raw * 16'd177 + B_plus_raw * 16'd20;
+// The native nibble expansion is exactly 17*n. These 16-entry lookups
+// retain every luma bit and replace the arithmetic that mapped to the DSP
+// multiplier in the measured ioctl/snapshot-to-plus_rgb path.
+// No enable, register or latency changes.
+function automatic [15:0] plus_luma_r(input [3:0] level);
+    begin
+        case (level)
+            4'd0: plus_luma_r = 16'd0;
+            4'd1: plus_luma_r = 16'd1003;
+            4'd2: plus_luma_r = 16'd2006;
+            4'd3: plus_luma_r = 16'd3009;
+            4'd4: plus_luma_r = 16'd4012;
+            4'd5: plus_luma_r = 16'd5015;
+            4'd6: plus_luma_r = 16'd6018;
+            4'd7: plus_luma_r = 16'd7021;
+            4'd8: plus_luma_r = 16'd8024;
+            4'd9: plus_luma_r = 16'd9027;
+            4'd10: plus_luma_r = 16'd10030;
+            4'd11: plus_luma_r = 16'd11033;
+            4'd12: plus_luma_r = 16'd12036;
+            4'd13: plus_luma_r = 16'd13039;
+            4'd14: plus_luma_r = 16'd14042;
+            4'd15: plus_luma_r = 16'd15045;
+            default: plus_luma_r = 16'hxxxx;
+        endcase
+    end
+endfunction
+function automatic [15:0] plus_luma_g(input [3:0] level);
+    begin
+        case (level)
+            4'd0: plus_luma_g = 16'd0;
+            4'd1: plus_luma_g = 16'd3009;
+            4'd2: plus_luma_g = 16'd6018;
+            4'd3: plus_luma_g = 16'd9027;
+            4'd4: plus_luma_g = 16'd12036;
+            4'd5: plus_luma_g = 16'd15045;
+            4'd6: plus_luma_g = 16'd18054;
+            4'd7: plus_luma_g = 16'd21063;
+            4'd8: plus_luma_g = 16'd24072;
+            4'd9: plus_luma_g = 16'd27081;
+            4'd10: plus_luma_g = 16'd30090;
+            4'd11: plus_luma_g = 16'd33099;
+            4'd12: plus_luma_g = 16'd36108;
+            4'd13: plus_luma_g = 16'd39117;
+            4'd14: plus_luma_g = 16'd42126;
+            4'd15: plus_luma_g = 16'd45135;
+            default: plus_luma_g = 16'hxxxx;
+        endcase
+    end
+endfunction
+function automatic [15:0] plus_luma_b(input [3:0] level);
+    begin
+        case (level)
+            4'd0: plus_luma_b = 16'd0;
+            4'd1: plus_luma_b = 16'd340;
+            4'd2: plus_luma_b = 16'd680;
+            4'd3: plus_luma_b = 16'd1020;
+            4'd4: plus_luma_b = 16'd1360;
+            4'd5: plus_luma_b = 16'd1700;
+            4'd6: plus_luma_b = 16'd2040;
+            4'd7: plus_luma_b = 16'd2380;
+            4'd8: plus_luma_b = 16'd2720;
+            4'd9: plus_luma_b = 16'd3060;
+            4'd10: plus_luma_b = 16'd3400;
+            4'd11: plus_luma_b = 16'd3740;
+            4'd12: plus_luma_b = 16'd4080;
+            4'd13: plus_luma_b = 16'd4420;
+            4'd14: plus_luma_b = 16'd4760;
+            4'd15: plus_luma_b = 16'd5100;
+            default: plus_luma_b = 16'hxxxx;
+        endcase
+    end
+endfunction
+wire [15:0] px_plus = (plus_luma_r(r4) + plus_luma_b(b4)) + plus_luma_g(g4);
 wire [7:0]  y_plus  = px_plus[15:8];
 
 reg [7:0] R_plus, G_plus, B_plus;

@@ -58,12 +58,13 @@ pull-request run must pass all required checks before integration.
    `ea338be98e1e838d3518809ce8899f85a009963c` using the unchanged installer.
 4. Run `run_native.py`: require the simulator pin, run
    `sim/select_tests.py --check`, then `--base <fork SHA> --run`. This includes
-   the six native fast benches selected by the Amstrad top and the complete
+   the eight native fast benches selected by the Amstrad top/video changes and the complete
    LLAPI suite. Slow full-machine benches remain explicitly outside this gate.
 5. Bind both `NATIVE-VALIDATION.json` and `VALIDATION.json` to the current
    input hashes. Missing, stale, failed or incomplete receipts reject the build.
 6. Require a clean committed checkout, the selected fork ancestor, the
-   canonical LLAPI driver/adapter hashes and unchanged native timing sources.
+   canonical LLAPI driver/adapter hashes, unchanged timing constraints and the
+   two exact behavior-preserving video substitutions described below.
 7. Use `raetro/quartus@sha256:55442b161163dc7723e3d4917ce046fcb682478365fe9320756c9a4ae7d7d4ce`.
    Require its actual version output to identify Quartus Prime **17.0.2,
    Build 602, Lite Edition** before `quartus_sh --flow compile Amstrad -c Amstrad`.
@@ -98,8 +99,8 @@ Its 15 logic levels span snapshot hold, GateArray and native CRTC rollover
 logic, with 8.963 ns of routing and 6.183 ns of cell delay. Hold, recovery,
 removal and minimum-pulse-width summaries remained positive. This measured
 failure remains rejected; seed 2 is a single placement trial, not a timing
-waiver or a seed sweep. All RTL, clocks, SDCs, toolchains and native gates
-are unchanged, including the 45-minute production-T80 budget.
+waiver or a seed sweep. That placement retry left all RTL, clocks, SDCs,
+toolchains and native gates unchanged, including the 45-minute production-T80 budget.
 
 The failed run compiled synthetic PR merge
 `63182948a3835514c8a7c45aa5863091699f347d`, whose generated `BUILD_ID` differs
@@ -107,6 +108,50 @@ from an earlier passing run. The normal date/commit build-ID generation is
 preserved. Equal tracked RTL therefore does not imply identical generated
 OSD constants or a reusable timing result. The new exact compiled source
 must pass fresh native and complete multicorner acceptance before publication.
+
+## Measured video paths and equivalent logic correction
+
+The seed-2 PR run `47506917049`, compiling synthetic merge `90de17ff`, passed
+native setup at +0.447 ns. The actual merged source `7140587f`, tree
+`ef0b40af354302d79a8ad198efcf02d881076436`, was compiled independently in
+[dedicated run 47514361114](https://github.com/MiSTer-LLAPI/GX4000_MiSTer/actions/runs/47514361114).
+Compilation and multicorner STA both returned zero, and native/functional
+regressions passed, but setup failed at -0.288 ns native and -0.406 ns across
+corners. That RBF remains diagnostic and must not be distributed.
+
+The native worst path runs from `hps_io|ioctl_index[0]`, through snapshot hold
+and video presentation, into `amstrad_video_color|plus_rgb[4]`. Its 15.240 ns
+data delay includes a 4.207 ns DSP luma calculation. Three unsigned 16-bit,
+16-entry combinational lookups now express the exact existing weighting:
+`59*(17*r4) + 177*(17*g4) + 20*(17*b4)` as `1003*r4 + 3009*g4 + 340*b4`.
+The maximum sum is 65280, so no intermediate 16-bit overflow occurs. The
+registered pixel, all eight monitor options, enable, blanking and sync stay
+unchanged. The default table output preserves unknown arithmetic inputs.
+
+The per-clock stdout in the original multicorner report also identifies
+`ascal|o_vcpt_pre3[0]` through the increment and comparison into
+`o_vcpt_pre3[4]`, at -0.011 ns hot and -0.024 ns cold. Only its predicate changes
+from `count+1 >= total` to `count >= total-1`. Both operands are VHDL natural
+subtype `uint12`, and their expressions use the INTEGER base range: 4096 and
+-1 are valid comparison operands. The assignment's `MOD 4096`, wrap-before-VRR
+priority, every enable and the pipeline body retain their original bytes.
+
+The functional gate retains its previous 11 cases and requires two more:
+32768 RGB/monitor combinations plus 45248 cycle comparisons against the
+immutable original converter, and all 16777216 uint12 counter/total predicate
+pairs. The converter comparison includes disabled clocks, machine/mode
+switches, overlapping blank/eligibility transitions and 192 additional X/Z
+probes; it does not claim exhaustive four-state coverage. Both production RTL
+files and all proof inputs belong to the functional/native source inventory.
+The source guard reconstructs only those two substitutions and rejects any
+other native RTL byte change. The two affected native fast video benches are
+also required. The inherited PR production-T80 gate retains `ascal-field-test`;
+slow benches are not relabelled as having run in the dedicated fast receipt.
+
+This correction retains seed 2, the compiler pin, every QSF byte, all clock
+and SDC files, normal commit-derived BUILD_ID generation and every acceptance
+threshold. The current candidate still needs fresh PR gates followed by a
+fresh actual-merge dedicated build and complete original evidence.
 
 The upstream public-path policy omitted its new native fixture header
 `sim/plus/cartridge_test_image.h`; this integration permits that exact path.
