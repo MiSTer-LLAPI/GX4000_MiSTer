@@ -293,6 +293,15 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Fetch pinned historical CRTC engines
+        shell: bash
+        run: |
+          set -euo pipefail
+          historical_commit=d46609d066aafb6b182fd6fa504a91719500cd91
+          git fetch --no-tags https://github.com/renaudguerin/Amstrad_MiSTer.git "$historical_commit"
+          test "$(git rev-parse "$historical_commit:rtl/crtc_type0_engine.v")" = 169d958bedeaaf08496f92f538aae1ee878de0da
+          test "$(git rev-parse "$historical_commit:rtl/crtc_type1_engine.v")" = f00866b16572f0bd468229a85a3017a8a1aa20c8
+
       - name: Set up pinned Verilator
         uses: ./.github/actions/setup-verilator
 
