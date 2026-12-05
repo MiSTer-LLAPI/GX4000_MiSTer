@@ -30,6 +30,48 @@ def fixture():
 
 
 class NativeBindingTests(unittest.TestCase):
+    def test_seed_retry_requires_exact_seed_and_every_other_qsf_byte(self):
+        sys.path.insert(0, str(ROOT / "llapi/tests"))
+        from extract_native_routes import check_native_qsf
+        source = (ROOT / "Amstrad.qsf").read_bytes()
+        upstream = subprocess.check_output(
+            ["git", "show", UPSTREAM_SHA + ":Amstrad.qsf"], cwd=ROOT)
+        seed = b"set_global_assignment -name SEED 2\r\n"
+        self.assertEqual(source.count(seed), 1)
+        cases = {"seed_" + str(value): source.replace(seed, seed.replace(b"SEED 2", b"SEED " + str(value).encode()))
+                 for value in (0, 1, 3, 42)}
+        cases.update({
+            "missing_seed": source.replace(seed, b""),
+            "duplicate_seed": source + seed,
+            "extra_assignment": source + b"set_global_assignment -name OPTIMIZE_HOLD_TIMING OFF\r\n",
+            "changed_effort": source.replace(b'FITTER_EFFORT "STANDARD FIT"', b'FITTER_EFFORT "FAST FIT"'),
+            "wrong_edition": source.replace(b"Lite Edition", b"Standard Edition"),
+            "changed_newlines": source.replace(b"\r\n", b"\n"),
+        })
+        for check, error in ((check_native_qsf, AssertionError), (build.check_reviewed_qsf, RuntimeError)):
+            check(source, upstream)
+            for label, changed in cases.items():
+                with self.subTest(guard=check.__name__, case=label):
+                    self.assertNotEqual(source, changed)
+                    with self.assertRaises(error):
+                        check(changed, upstream)
+
+    def test_seed_retry_does_not_allow_native_timing_source_changes(self):
+        sys.path.insert(0, str(ROOT / "llapi/tests"))
+        from extract_native_routes import extract
+        original_read = Path.read_bytes
+        with tempfile.TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "routes.sv"
+            extract(ROOT, destination)
+            for name in ("Amstrad.sdc", "sys/sys_top.sdc", "scripts/ci/sta-worst-paths.tcl"):
+                target = ROOT / name
+                def changed_read(path, target=target):
+                    raw = original_read(path)
+                    return raw + b"\n# unreviewed timing edit\n" if path == target else raw
+                with self.subTest(path=name), mock.patch.object(Path, "read_bytes", changed_read):
+                    with self.assertRaisesRegex(AssertionError, "Changed fork-native file"):
+                        extract(ROOT, destination)
+
     def test_native_workflow_requires_tools_in_simulation_and_preserves_every_gate(self):
         sys.path.insert(0, str(ROOT / "llapi/tests"))
         from extract_native_routes import check_native_workflow, NATIVE_LLAPI_TOOLS_STEP
