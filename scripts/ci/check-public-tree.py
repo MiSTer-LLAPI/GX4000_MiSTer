@@ -25,6 +25,7 @@ PUBLIC_GITHUB = {
     ".github/workflows/build.yml",
     ".github/workflows/local-build.yml",
     ".github/workflows/public-tree.yml",
+    ".github/workflows/gx4000-llapi12.yml",
 }
 PUBLIC_SCRIPTS = {
     "scripts/install_ghdl_macos.sh",
@@ -59,11 +60,56 @@ PUBLIC_RTL_ASSETS = {
     "rtl/GA40010/40010-simplified_V03.pdf", "rtl/u765/test.dsk",
     "rtl/T80/README",
 }
+# LLAPI12 BEGIN public paths
+# Reviewed public port sources, recipes and deterministic tests. Keep this
+# explicit: private working documents, generated logs and extra binaries remain
+# outside the publication boundary.
+# This native fixture header was added upstream without a public-path entry.
+# Allow this exact existing path, not arbitrary headers under sim/.
+PUBLIC_SIM_HEADERS = {"sim/plus/cartridge_test_image.h"}
+PUBLIC_LLAPI = {
+    'llapi/BUILD-RECIPE.md',
+    'llapi/GX4000_LLAPI12_Experimental.mgl',
+    'llapi/HARDWARE-TEST.pt.md',
+    'llapi/README.pt.md',
+    'llapi/UPSTREAM.json',
+    'llapi/build_candidate.py',
+    'llapi/build_helpers/REUSE.json',
+    'llapi/build_helpers/evidence.py',
+    'llapi/build_helpers/functional.py',
+    'llapi/build_helpers/latest_upstream.py',
+    'llapi/build_helpers/native.py',
+    'llapi/build_helpers/quartus_runner.py',
+    'llapi/build_helpers/test_evidence.py',
+    'llapi/build_helpers/test_functional.py',
+    'llapi/build_helpers/test_latest_upstream.py',
+    'llapi/build_helpers/test_native.py',
+    'llapi/build_helpers/test_quartus_runner.py',
+    'llapi/constraints.sdc',
+    'llapi/rtl/gx4000_llapi_bridge.sv',
+    'llapi/rtl/gx4000_llapi_decode.sv',
+    'llapi/rtl/llapi_controller_port.sv',
+    'llapi/rtl/llapi_protocol.sv',
+    'llapi/rtl/llapi_snapshot_cdc.sv',
+    'llapi/tests/Makefile',
+    'llapi/tests/extract_native_routes.py',
+    'llapi/tests/llapi_test_peer.sv',
+    'llapi/tests/run_native.py',
+    'llapi/tests/run_tests.py',
+    'llapi/tests/tb_gx4000_decode.sv',
+    'llapi/tests/tb_gx4000_native.sv',
+    'llapi/tests/tb_gx4000_serial_bridge.sv',
+    'llapi/tests/tb_llapi12_port.sv',
+    'llapi/tests/tb_snapshot_cdc.sv',
+    'llapi/tests/test_cdc_constraints.tcl',
+    'llapi/tests/test_guide_menu.py',
+}
+# LLAPI12 END public paths
 LINK = re.compile(r"!?\[[^]]*\]\(([^)]+)\)")
 
 
 def allowed(path):
-    if path in TOP | PUBLIC_DOCS | PUBLIC_GITHUB | PUBLIC_SCRIPTS | PUBLIC_SIM_DOCS | PUBLIC_ROMS | PUBLIC_RTL_ASSETS:
+    if path in TOP | PUBLIC_DOCS | PUBLIC_GITHUB | PUBLIC_SCRIPTS | PUBLIC_SIM_DOCS | PUBLIC_ROMS | PUBLIC_RTL_ASSETS | PUBLIC_LLAPI | PUBLIC_SIM_HEADERS:
         return True
     if path.startswith("rtl/"):
         return Path(path).suffix in {".v", ".sv", ".vhd", ".qip", ".cpp"} or Path(path).name in {"Makefile", ".gitignore"}
