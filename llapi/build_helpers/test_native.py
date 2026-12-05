@@ -53,6 +53,38 @@ class NativeBindingTests(unittest.TestCase):
                 with self.assertRaises(AssertionError):
                     check_native_workflow(changed, upstream)
 
+    def test_historical_negative_control_requires_exact_fetch_and_blob_checks(self):
+        sys.path.insert(0, str(ROOT / "llapi/tests"))
+        from extract_native_routes import check_native_workflow, NATIVE_HISTORICAL_ENGINES_STEP
+        source = (ROOT / ".github/workflows/build.yml").read_text()
+        upstream = subprocess.check_output(
+            ["git", "show", UPSTREAM_SHA + ":.github/workflows/build.yml"], cwd=ROOT, text=True)
+        check_native_workflow(source, upstream)
+        step = NATIVE_HISTORICAL_ENGINES_STEP
+        no_history = source.replace(step, "")
+        variants = {
+            "mutable_ref": step.replace("historical_commit=d46609d066aafb6b182fd6fa504a91719500cd91", "historical_commit=master"),
+            "foreign_repository": step.replace("renaudguerin/Amstrad_MiSTer.git", "MiSTer-LLAPI/GX4000_MiSTer.git"),
+            "wrong_type0_blob": step.replace("169d958bedeaaf08496f92f538aae1ee878de0da", "0" * 40),
+            "wrong_type1_blob": step.replace("f00866b16572f0bd468229a85a3017a8a1aa20c8", "0" * 40),
+            "missing_type0_check": "\n".join(line for line in step.split("\n") if "crtc_type0_engine.v" not in line),
+            "missing_type1_check": "\n".join(line for line in step.split("\n") if "crtc_type1_engine.v" not in line),
+            "ignored_fetch_failure": step.replace('"$historical_commit"\n', '"$historical_commit" || true\n'),
+        }
+        cases = {label: source.replace(step, changed) for label, changed in variants.items()}
+        cases.update({
+            "missing_history": no_history,
+            "fetch_after_negative_test": no_history.replace("      - name: Run B18 snapshot tests\n",
+                step + "      - name: Run B18 snapshot tests\n", 1),
+            "removed_production_negative_gate": source.replace('make -C sim production-t80-test GHDL="$GHDL"',
+                'make -C sim crtc-t80-test GHDL="$GHDL"'),
+        })
+        for label, changed in cases.items():
+            with self.subTest(case=label):
+                self.assertNotEqual(source, changed)
+                with self.assertRaises(AssertionError):
+                    check_native_workflow(changed, upstream)
+
     def test_exact_native_receipt_is_preserved(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary)/"NATIVE-VALIDATION.json"
